@@ -108,20 +108,6 @@ class CommunityLabeledPostIndexService {
             .doc(label.targetId)
             .collection('labeledPosts')
             .doc(postId);
-      case 'card':
-        return db
-            .collection('cards')
-            .doc('catalog')
-            .collection('cardProducts')
-            .doc(label.targetId)
-            .collection('labeledPosts')
-            .doc(postId);
-      case 'feature':
-        return db
-            .collection('communityFeatures')
-            .doc(label.targetId)
-            .collection('labeledPosts')
-            .doc(postId);
       default:
         return null;
     }

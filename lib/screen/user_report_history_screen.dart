@@ -85,15 +85,6 @@ class _UserReportHistoryScreenState extends State<UserReportHistoryScreen> {
             ),
         reporterUid: uid,
       ),
-      _loadKind(
-        label: '채팅',
-        kind: 'chat_message',
-        collection:
-            firestore.collection('reports').doc('chat_messages').collection(
-                  'messages',
-                ),
-        reporterUid: uid,
-      ),
     ]);
 
     return results.expand((items) => items).toList(growable: false);
@@ -424,8 +415,6 @@ String _normalizeKind(String kind) {
   switch (kind) {
     case 'post':
     case 'comment':
-    case 'chat_message':
-      return kind;
     default:
       return kind.trim().isEmpty ? 'report' : kind.trim();
   }
@@ -437,8 +426,6 @@ String _kindLabel(String kind) {
       return '게시글';
     case 'comment':
       return '댓글';
-    case 'chat_message':
-      return '채팅';
     default:
       return '신고';
   }
@@ -457,11 +444,6 @@ String _targetSummary(Map<String, dynamic> data, String kind) {
           data['commentId'],
         ]),
       );
-    case 'chat_message':
-      final messageText = (data['messageText'] ?? '').toString().trim();
-      if (messageText.isNotEmpty) return messageText;
-      final imageCount = _stringList(data['imageUrls']).length;
-      return imageCount > 0 ? '사진 $imageCount장' : '';
     default:
       return _firstNonEmpty([data['targetId'], data['detailPath']]);
   }

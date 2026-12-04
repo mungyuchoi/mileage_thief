@@ -9,9 +9,8 @@ import '../services/category_service.dart';
 import '../services/analytics_service.dart';
 import '../services/community_notification_history_service.dart';
 import '../utils/community_access_level.dart';
-import '../widgets/community_chat_floating_button.dart';
+import '../utils/community_board_policy.dart';
 import 'login_screen.dart';
-import 'community_chat_screen.dart';
 import 'community_detail_screen.dart';
 import 'community_post_create_simple_screen.dart';
 import 'community_search_screen.dart';
@@ -64,6 +63,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
   // 무한 스크롤 관련 변수
   final ScrollController _scrollController = ScrollController();
   List<DocumentSnapshot> _posts = [];
+  int _feedGeneration = 0;
+  int _bestGeneration = 0;
   DocumentSnapshot? _lastDocument;
   bool _isLoadingMore = false;
   bool _hasMoreData = true;
@@ -93,19 +94,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
       boardName: '자유게시판',
     ),
     _CommunityBoardTab(
-      boardId: 'deal',
-      label: '적립/카드',
-      boardName: '적립/카드 혜택',
-    ),
-    _CommunityBoardTab(
       boardId: 'milecatch_guide',
       label: '사용법',
       boardName: '마일캐치 사용법',
-    ),
-    _CommunityBoardTab(
-      boardId: 'hotdeal',
-      label: '핫딜',
-      boardName: '핫딜',
     ),
     _CommunityBoardTab(
       boardId: 'question',
@@ -123,21 +114,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
       boardName: '오늘의 뉴스',
     ),
     _CommunityBoardTab(
-      boardId: 'aeroroute_news',
-      label: 'AeroRoutes',
-      boardName: 'AeroRoutes',
-    ),
-    _CommunityBoardTab(
-      boardId: 'secretflying_news',
-      label: 'SecretFlying',
-      boardName: 'SecretFlying',
-    ),
-    _CommunityBoardTab(
-      boardId: 'workingholiday_news',
-      label: '워킹홀리데이',
-      boardName: '워킹홀리데이',
-    ),
-    _CommunityBoardTab(
       boardId: 'suggestion',
       label: '건의사항',
       boardName: '건의사항',
@@ -151,18 +127,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   static const Map<String, String> _fallbackBoardNames = {
     'free': '자유게시판',
-    'deal': '적립/카드 혜택',
+    'deal': '커뮤니티',
     'milecatch_guide': '마일캐치 사용법',
-    'hotdeal': '핫딜',
-    'hot_deal': '핫딜',
+    'hotdeal': '커뮤니티',
+    'hot_deal': '커뮤니티',
     'question': '마일리지',
     'seat_share': '좌석 공유',
     'review': '항공 리뷰',
     'seats': '오늘의 좌석',
     'news': '오늘의 뉴스',
-    'aeroroute_news': 'AeroRoutes',
-    'secretflying_news': 'SecretFlying',
-    'workingholiday_news': '워킹홀리데이',
+    'aeroroute_news': '커뮤니티',
+    'secretflying_news': '커뮤니티',
+    'workingholiday_news': '커뮤니티',
     'error_report': '오류 신고',
     'suggestion': '건의사항',
     'notice': '운영 공지사항',
@@ -194,11 +170,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   String _normalizedInitialBoardId() {
     final boardId = widget.initialBoardId.trim();
-    if (boardId == 'hot_deal') return 'hotdeal';
+    if (!CommunityBoardPolicy.isAvailable(boardId)) return 'all';
     return boardId.isEmpty ? 'all' : boardId;
   }
 
   String _initialBoardName(String boardId) {
+    if (boardId == 'all') return '전체글';
     final boardName = widget.initialBoardName?.trim();
     if (boardName != null && boardName.isNotEmpty) return boardName;
     if (boardId == 'all') return '전체글';
@@ -1127,39 +1104,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       ),
                     )
                   : _posts.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                Icons.post_add_outlined,
-                                size: 64,
-                                color: Colors.grey,
-                              ),
-                              SizedBox(height: 16),
-                              Text(
-                                '게시글이 없습니다',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.grey,
-                                  fontWeight: FontWeight.w500,
+                              const Icon(Icons.post_add_outlined,
+                                  size: 64, color: Colors.grey),
+                              const SizedBox(height: 16),
+                              const Text('표시할 게시글이 없습니다'),
+                              if (_hasMoreData)
+                                TextButton(
+                                  onPressed:
+                                      _isLoadingMore ? null : _loadMorePosts,
+                                  child: Text(_isLoadingMore
+                                      ? '불러오는 중…'
+                                      : '이전 게시글 더 보기'),
                                 ),
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                '첫 번째 게시글을 작성해보세요!',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey,
-                                ),
-                              ),
                             ],
                           ),
                         )
                       : Builder(
                           builder: (context) {
                             final hasBestSection = _showBestSection;
-                            final loadingItemCount = _isLoadingMore ? 1 : 0;
+                            final loadingItemCount = _hasMoreData ? 1 : 0;
                             final baseCount = _posts.length + loadingItemCount;
                             final itemCount =
                                 baseCount + (hasBestSection ? 1 : 0);
@@ -1194,15 +1161,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                 final adjustedIndex =
                                     hasBest ? index - 1 : index;
 
-                                // 2. 로딩 인디케이터
-                                if (adjustedIndex == _posts.length &&
-                                    _isLoadingMore) {
-                                  return const Center(
+                                if (adjustedIndex == _posts.length) {
+                                  return Center(
                                     child: Padding(
-                                      padding: EdgeInsets.all(16.0),
-                                      child: CircularProgressIndicator(
-                                        color: Color(0xFF74512D),
-                                      ),
+                                      padding: const EdgeInsets.all(16),
+                                      child: _isLoadingMore
+                                          ? const CircularProgressIndicator()
+                                          : TextButton(
+                                              onPressed: _loadMorePosts,
+                                              child: const Text('이전 게시글 더 보기'),
+                                            ),
                                     ),
                                   );
                                 }
@@ -1352,18 +1320,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CommunityChatFloatingButton(
-                      heroTag: 'communityChatFab',
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const CommunityChatScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
                     FloatingActionButton(
                       heroTag: 'communityCreatePostFab',
                       onPressed: _openCreatePostFlow,
@@ -1399,260 +1355,164 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   /// 메타 컬렉션에서 베스트 게시글(postId 리스트)을 불러와서 상세 정보 조회
   Future<void> _loadBestPostsIfNeeded() async {
-    // 전체글이 아닐 때는 베스트 섹션 숨김
+    final generation = ++_bestGeneration;
     if (selectedBoardId != 'all') {
-      if (_bestPosts.isNotEmpty) {
-        _safeSetState(() {
-          _bestPosts = [];
-        });
-      }
+      _safeSetState(() {
+        _bestPosts = [];
+        _isLoadingBestPosts = false;
+      });
       return;
     }
-
-    try {
-      _safeSetState(() {
-        _isLoadingBestPosts = true;
-      });
-
-      final metaDoc = await FirebaseFirestore.instance
+    final uid = AuthService.currentUser?.uid;
+    bool current() =>
+        mounted &&
+        generation == _bestGeneration &&
+        uid == AuthService.currentUser?.uid;
+    Future<List<DocumentSnapshot>> load(Source source) async {
+      final options = GetOptions(source: source);
+      final meta = await FirebaseFirestore.instance
           .collection('meta')
           .doc('bestPosts')
-          .get();
+          .get(options);
+      final ids = ((meta.data()?['postIds'] as List?) ?? [])
+          .map((x) => x.toString())
+          .take(10)
+          .toList();
+      if (ids.isEmpty) return [];
+      final results = await Future.wait([
+        FirebaseFirestore.instance
+            .collectionGroup('posts')
+            .where('postId', whereIn: ids)
+            .where('isDeleted', isEqualTo: false)
+            .get(options),
+        _fetchBlockedUids(source: source),
+      ]);
+      final blocked = results[1] as List<String>;
+      final docs = (results[0] as QuerySnapshot<Map<String, dynamic>>)
+          .docs
+          .where((doc) =>
+              doc.data()['isHidden'] != true &&
+              CommunityBoardPolicy.isAvailable(
+                  doc.data()['boardId']?.toString()) &&
+              !blocked.contains(doc.data()['author']?['uid']))
+          .toList();
+      docs.sort((a, b) => ids.indexOf(a.id).compareTo(ids.indexOf(b.id)));
+      return docs;
+    }
 
-      final metaData = metaDoc.data() as Map<String, dynamic>?;
-      final List<dynamic> idsDynamic = metaData?['postIds'] ?? [];
-      final List<String> postIds =
-          idsDynamic.map((e) => e.toString()).toList().take(10).toList();
-
-      if (postIds.isEmpty) {
-        _safeSetState(() {
-          _bestPosts = [];
-          _isLoadingBestPosts = false;
-        });
-        return;
-      }
-
-      // 차단 유저 목록 (클라이언트에서 필터링)
-      List<String> blockedUids = [];
-      final user = AuthService.currentUser;
-      if (user != null) {
-        final blockedSnapshot = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .collection('blocked')
-            .get();
-        blockedUids = blockedSnapshot.docs.map((doc) => doc.id).toList();
-      }
-
-      final snapshot = await FirebaseFirestore.instance
-          .collectionGroup('posts')
-          .where('postId', whereIn: postIds)
-          .where('isDeleted', isEqualTo: false)
-          .get();
-
-      // meta에 저장된 순서를 유지하도록 정렬
-      final docs = snapshot.docs.toList()
-        ..sort(
-            (a, b) => postIds.indexOf(a.id).compareTo(postIds.indexOf(b.id)));
-
-      final filteredDocs = docs.where((doc) {
-        final data = doc.data() as Map<String, dynamic>;
-        final authorUid = data['author']?['uid'];
-        if (authorUid != null && blockedUids.contains(authorUid)) {
-          return false;
-        }
-        return data['isHidden'] != true;
-      }).toList();
-
-      _safeSetState(() {
-        _bestPosts = filteredDocs;
-        _isLoadingBestPosts = false;
-      });
-    } catch (e) {
-      print('베스트 게시글 로드 오류: $e');
-      _safeSetState(() {
-        _isLoadingBestPosts = false;
-      });
+    _safeSetState(() => _isLoadingBestPosts = _bestPosts.isEmpty);
+    try {
+      try {
+        final cached = await load(Source.cache);
+        if (!current()) return;
+        if (cached.isNotEmpty)
+          _safeSetState(() {
+            _bestPosts = cached;
+            _isLoadingBestPosts = false;
+          });
+      } catch (_) {}
+      final fresh = await load(Source.server);
+      if (current()) _safeSetState(() => _bestPosts = fresh);
+    } catch (_) {
+    } finally {
+      if (current()) _safeSetState(() => _isLoadingBestPosts = false);
     }
   }
 
   // 차단 유저 목록 조회 (초기/차분 로드 공통)
-  Future<List<String>> _fetchBlockedUids() async {
-    final user = AuthService.currentUser;
-    if (user == null) return const <String>[];
-    try {
-      final blockedSnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .collection('blocked')
-          .get();
-      return blockedSnapshot.docs.map((doc) => doc.id).toList();
-    } catch (e) {
-      print('차단 목록 로드 오류: $e');
-      return const <String>[];
-    }
+  Future<List<String>> _fetchBlockedUids(
+      {Source source = Source.serverAndCache}) async {
+    final uid = AuthService.currentUser?.uid;
+    if (uid == null) return const [];
+    final result = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('blocked')
+        .get(GetOptions(source: source));
+    return result.docs.map((doc) => doc.id).toList();
   }
 
   // 쿼리 결과를 _posts에 반영 (페이지네이션 기준은 필터 전 원본).
-  void _applyInitialDocs(List<QueryDocumentSnapshot> allDocs) {
-    final filteredDocs = allDocs.where((doc) {
-      final data = doc.data() as Map<String, dynamic>;
-      return data['isHidden'] != true;
-    }).toList();
-
+  void _applyInitialDocs(
+      List<QueryDocumentSnapshot> docs, List<String> blocked) {
     _safeSetState(() {
-      _posts = filteredDocs;
-      if (allDocs.isNotEmpty) {
-        _lastDocument = allDocs.last; // 마지막 문서는 필터 전 원본 기준
-      }
-      _hasMoreData = allDocs.length == _postsPerPage; // 원본 개수 기준
+      _posts = docs.where((doc) {
+        final data = doc.data() as Map<String, dynamic>;
+        return data['isHidden'] != true &&
+            data['isDeleted'] != true &&
+            CommunityBoardPolicy.isAvailable(data['boardId']?.toString()) &&
+            !blocked.contains(data['author']?['uid']);
+      }).toList();
+      _lastDocument = docs.isEmpty ? null : docs.last;
+      _hasMoreData = docs.length == _postsPerPage;
       _isInitialLoading = false;
     });
   }
 
-  // 캐시로 표시 중인 목록에서 가장 최근 createdAt을 구한다(차분 기준).
-  Timestamp? _newestCreatedAt() {
-    Timestamp? newest;
-    for (final doc in _posts) {
-      final data = doc.data() as Map<String, dynamic>?;
-      final ts = data?['createdAt'];
-      if (ts is Timestamp) {
-        if (newest == null || ts.compareTo(newest) > 0) {
-          newest = ts;
-        }
-      }
-    }
-    return newest;
-  }
-
-  // 서버에서 받은 "더 최근" 글들을 기존 목록 맨 앞에 병합(중복/숨김/차단 제외).
-  void _mergeNewerDocs(
-    List<QueryDocumentSnapshot> docs,
-    List<String> blockedUids,
-  ) {
-    if (docs.isEmpty) return;
-    final existingPaths = _posts.map((d) => d.reference.path).toSet();
-    final additions = <QueryDocumentSnapshot>[];
-    for (final doc in docs) {
-      if (existingPaths.contains(doc.reference.path)) continue;
-      final data = doc.data() as Map<String, dynamic>;
-      if (data['isHidden'] == true) continue;
-      final authorUid = data['author']?['uid'];
-      if (authorUid != null && blockedUids.contains(authorUid)) continue;
-      additions.add(doc);
-    }
-    if (additions.isEmpty) return;
-    // 서버 결과는 createdAt desc 정렬이므로 그대로 앞에 붙이면 최신순 유지.
-    _safeSetState(() {
-      _posts = [...additions, ..._posts];
-    });
-  }
-
-  // 초기 게시글 로드 — 로컬 캐시 즉시 표시 후 서버로 최신화.
-  // 1) Firestore 디스크 캐시(Source.cache)에서 바로 그려 체감 지연 제거.
-  // 2) 캐시가 있으면 마지막 createdAt 이후 "새 글만" 차분 fetch해서 병합.
-  //    캐시가 없으면(첫 진입) 서버에서 상위 N개를 받아 전체 표시.
+  // 디스크 캐시를 즉시 표시한 뒤 첫 페이지 전체를 서버 최신본으로 교체한다.
   Future<void> _loadInitialPosts() async {
+    final generation = ++_feedGeneration;
+    final uid = AuthService.currentUser?.uid;
+    final query = _getQuery().limit(_postsPerPage);
+    bool current() =>
+        mounted &&
+        generation == _feedGeneration &&
+        uid == AuthService.currentUser?.uid;
     try {
-      final blockedUids = await _fetchBlockedUids();
-
-      Query query = _getQuery();
-      if (blockedUids.isNotEmpty) {
-        query = query.where('author.uid', whereNotIn: blockedUids);
-      }
-      final limited = query.limit(_postsPerPage);
-
-      // 1) 로컬(디스크) 캐시에서 즉시 표시 — 네트워크 대기 없음.
-      var shownFromCache = false;
       try {
-        final cacheSnap =
-            await limited.get(const GetOptions(source: Source.cache));
-        if (cacheSnap.docs.isNotEmpty) {
-          _applyInitialDocs(cacheSnap.docs);
-          shownFromCache = true;
-        }
-      } catch (_) {
-        // 캐시에 해당 쿼리 결과가 없음 — 서버 로드로 진행.
-      }
-
-      // 캐시가 비어 있으면 로딩 인디케이터 유지.
-      if (!shownFromCache) {
-        _safeSetState(() => _isInitialLoading = true);
-      }
-
-      // 2-a) 캐시 표시 성공: 마지막 createdAt 이후 "새 글만" 차분 fetch.
-      if (shownFromCache) {
-        final newestTs = _newestCreatedAt();
-        if (newestTs != null) {
-          // whereNotIn(author.uid)과 createdAt 범위 동시 사용은 제약이 있어
-          // 차분 쿼리에는 차단 필터를 빼고 클라이언트에서 거른다.
-          final diffSnap = await _getQuery()
-              .where('createdAt', isGreaterThan: newestTs)
-              .get(const GetOptions(source: Source.server));
-          _mergeNewerDocs(diffSnap.docs, blockedUids);
-          return;
-        }
-      }
-
-      // 2-b) 캐시가 없었던 경우: 서버에서 상위 N개를 받아 전체 표시.
-      final serverSnap =
-          await limited.get(const GetOptions(source: Source.server));
-      _applyInitialDocs(serverSnap.docs);
+        final cached = await query.get(const GetOptions(source: Source.cache));
+        final blocked = await _fetchBlockedUids(source: Source.cache);
+        if (!current()) return;
+        if (cached.docs.isNotEmpty) _applyInitialDocs(cached.docs, blocked);
+      } catch (_) {}
+      // Refresh the bounded first page, including edits, deletions and new posts.
+      // A newer-than-only query would leave deleted/hidden cached posts visible.
+      final results = await Future.wait([
+        query.get(const GetOptions(source: Source.server)),
+        _fetchBlockedUids(source: Source.server),
+      ]);
+      if (!current()) return;
+      _applyInitialDocs(
+          (results[0] as QuerySnapshot).docs, results[1] as List<String>);
     } catch (e) {
-      print('초기 게시글 로드 오류: $e');
-      _safeSetState(() {
-        _isInitialLoading = false; // 오류 시에도 로딩 상태 해제
-      });
+      if (current()) _safeSetState(() => _isInitialLoading = false);
     }
   }
 
   // 더 많은 게시글 로드
   Future<void> _loadMorePosts() async {
     if (_lastDocument == null || _isLoadingMore || !_hasMoreData) return;
-
-    _safeSetState(() {
-      _isLoadingMore = true;
-    });
-
+    final generation = _feedGeneration;
+    final uid = AuthService.currentUser?.uid;
+    final cursor = _lastDocument;
+    final query = _getQuery().startAfterDocument(cursor!).limit(_postsPerPage);
+    bool current() =>
+        mounted &&
+        generation == _feedGeneration &&
+        uid == AuthService.currentUser?.uid;
+    _safeSetState(() => _isLoadingMore = true);
     try {
-      List<String> blockedUids = [];
-      final user = AuthService.currentUser;
-      if (user != null) {
-        final blockedSnapshot = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .collection('blocked')
-            .get();
-        blockedUids = blockedSnapshot.docs.map((doc) => doc.id).toList();
-      }
-
-      Query query = _getQuery();
-      query = query.startAfterDocument(_lastDocument!);
-      if (blockedUids.isNotEmpty) {
-        query = query.where('author.uid', whereNotIn: blockedUids);
-      }
-      query = query.limit(_postsPerPage);
-
-      final querySnapshot = await query.get();
-      final allDocs = querySnapshot.docs;
-      final newPosts = allDocs.where((doc) {
-        final data = doc.data() as Map<String, dynamic>;
-        return data['isHidden'] != true;
-      }).toList();
-
+      final results = await Future.wait([query.get(), _fetchBlockedUids()]);
+      if (!current() || cursor != _lastDocument) return;
+      final docs = (results[0] as QuerySnapshot).docs;
+      final blocked = results[1] as List<String>;
+      final paths = _posts.map((d) => d.reference.path).toSet();
       _safeSetState(() {
-        _posts.addAll(newPosts);
-        if (allDocs.isNotEmpty) {
-          _lastDocument = allDocs.last; // 마지막 문서는 필터 전 원본 기준
-        }
-        _hasMoreData = allDocs.length == _postsPerPage; // 더보기 여부도 원본 개수 기준
-        _isLoadingMore = false;
+        _posts.addAll(docs.where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return data['isHidden'] != true &&
+              data['isDeleted'] != true &&
+              CommunityBoardPolicy.isAvailable(data['boardId']?.toString()) &&
+              !blocked.contains(data['author']?['uid']) &&
+              !paths.contains(doc.reference.path);
+        }));
+        if (docs.isNotEmpty) _lastDocument = docs.last;
+        _hasMoreData = docs.length == _postsPerPage;
       });
-    } catch (e) {
-      print('추가 게시글 로드 오류: $e');
-      _safeSetState(() {
-        _isLoadingMore = false;
-      });
+    } catch (_) {
+      // Keep the loaded page available offline.
+    } finally {
+      if (current()) _safeSetState(() => _isLoadingMore = false);
     }
   }
 

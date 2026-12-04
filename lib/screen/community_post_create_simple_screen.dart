@@ -31,7 +31,6 @@ class CommunityPostCreateSimpleScreen extends StatefulWidget {
     this.initialLabels = const <Map<String, dynamic>>[],
     this.entityRefs = const <String, dynamic>{},
     this.lockBoardSelection = false,
-    this.sourceChat,
     this.accentColor = McColors.accent,
     this.accentSoftColor = McColors.accentSoft,
   });
@@ -44,7 +43,6 @@ class CommunityPostCreateSimpleScreen extends StatefulWidget {
   final List<Map<String, dynamic>> initialLabels;
   final Map<String, dynamic> entityRefs;
   final bool lockBoardSelection;
-  final Map<String, dynamic>? sourceChat;
   final Color accentColor;
   final Color accentSoftColor;
 
@@ -548,7 +546,7 @@ class _CommunityPostCreateSimpleScreenState
       'post_create_started',
       params: {
         'board_id': _selectedBoardId,
-        'source': widget.sourceChat == null ? 'community' : 'chat',
+        'source': 'community',
       },
     );
 
@@ -658,13 +656,6 @@ class _CommunityPostCreateSimpleScreenState
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
-      if (widget.sourceChat != null) {
-        postData['sourceChat'] = <String, dynamic>{
-          ...widget.sourceChat!,
-          'promotedBy': widget.sourceChat!['promotedBy'] ?? currentUser.uid,
-          'promotedAt': FieldValue.serverTimestamp(),
-        };
-      }
 
       final batch = FirebaseFirestore.instance.batch();
       final postRef = FirebaseFirestore.instance

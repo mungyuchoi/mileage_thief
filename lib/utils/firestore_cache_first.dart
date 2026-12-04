@@ -62,57 +62,53 @@ class CacheFirstQuery extends StatefulWidget {
 
 class _CacheFirstQueryState extends State<CacheFirstQuery> {
   late Future<_QSnap> _future;
-  bool _refreshInFlight = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    _future = _loadCacheFirst();
+    _startLoad();
   }
 
   @override
   void didUpdateWidget(covariant CacheFirstQuery oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 쿼리 대상이 바뀌면 다시 로드한다.
-    if (oldWidget.query != widget.query) {
-      _future = _loadCacheFirst();
-    }
+    if (oldWidget.query != widget.query) _startLoad();
   }
 
-  Future<_QSnap> _loadCacheFirst() async {
+  void _startLoad() {
+    final generation = ++_generation;
+    final query = widget.query;
+    _future = _loadCacheFirst(query, generation);
+  }
+
+  Future<_QSnap> _loadCacheFirst(
+      Query<Map<String, dynamic>> query, int generation) async {
     try {
-      final cacheSnap =
-          await widget.query.get(const GetOptions(source: Source.cache));
-      if (cacheSnap.docs.isNotEmpty) {
-        unawaited(_refreshFromServer());
-        return cacheSnap;
+      final cached = await query.get(const GetOptions(source: Source.cache));
+      if (cached.docs.isNotEmpty) {
+        unawaited(_refreshFromServer(query, generation));
+        return cached;
       }
-    } catch (_) {
-      // 캐시에 결과 없음 — 서버 로드로 진행.
-    }
-    return widget.query.get(const GetOptions(source: Source.server));
+    } catch (_) {}
+    return query.get(const GetOptions(source: Source.server));
   }
 
-  Future<void> _refreshFromServer() async {
-    if (_refreshInFlight) return;
-    _refreshInFlight = true;
+  Future<void> _refreshFromServer(
+      Query<Map<String, dynamic>> query, int generation) async {
     try {
-      final fresh =
-          await widget.query.get(const GetOptions(source: Source.server));
-      if (!mounted) return;
+      final fresh = await query.get(const GetOptions(source: Source.server));
+      if (!mounted || generation != _generation) return;
       setState(() => _future = Future.value(fresh));
     } catch (_) {
-      // 캐시가 이미 화면에 있으므로 백그라운드 갱신 실패는 조용히 무시한다.
-    } finally {
-      _refreshInFlight = false;
+      // Keep cached content available offline.
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<_QSnap>(
-      future: _future,
-      builder: widget.builder,
-    );
-  }
+  Widget build(BuildContext context) => FutureBuilder<_QSnap>(
+        key: ValueKey(_generation),
+        future: _future,
+        builder: widget.builder,
+      );
 }

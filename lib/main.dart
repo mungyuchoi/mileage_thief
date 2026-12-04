@@ -17,14 +17,9 @@ import 'services/language_service.dart';
 import 'l10n/app_locale.dart';
 import 'screen/splash_screen.dart';
 import 'screen/community_board_select_screen.dart';
-import 'screen/community_chat_screen.dart';
 import 'screen/community_detail_screen.dart';
 import 'screen/community_post_create_screen_v3.dart';
-import 'screen/card_catalog_screen.dart';
-import 'screen/card_hub_screen.dart';
 import 'screen/giftcard_deals_screen.dart';
-import 'screen/my_card_dashboard_screen.dart';
-import 'screen/point_stay_screen.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'dart:convert';
@@ -96,14 +91,6 @@ Future<void> _showBackgroundNotification(RemoteMessage message) async {
         importance: Importance.high,
       ),
     );
-    await androidImplementation.createNotificationChannel(
-      const AndroidNotificationChannel(
-        'radar_notifications',
-        '마일캐치 레이더 알림',
-        description: '저장한 레이더 조건에 맞는 좌석/특가/혜택 알림을 받습니다.',
-        importance: Importance.high,
-      ),
-    );
   }
 
   // 알림 데이터 추출
@@ -152,8 +139,6 @@ String _getChannelName(String channelId) {
       return '대댓글 알림';
     case 'comment_like_notifications':
       return '댓글 좋아요 알림';
-    case 'radar_notifications':
-      return '마일캐치 레이더 알림';
     default:
       return '알림';
   }
@@ -170,8 +155,6 @@ String _getChannelDescription(String channelId) {
       return '내 댓글에 대댓글이 달렸을 때 알림을 받습니다.';
     case 'comment_like_notifications':
       return '내 댓글에 좋아요가 눌렸을 때 알림을 받습니다.';
-    case 'radar_notifications':
-      return '저장한 레이더 조건에 맞는 좌석/특가/혜택 알림을 받습니다.';
     default:
       return '';
   }
@@ -389,24 +372,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 const <Map<String, dynamic>>[],
           );
         },
-        '/community/chat': (context) {
-          final args = ModalRoute.of(context)?.settings.arguments
-              as Map<String, dynamic>?;
-          return CommunityChatScreen(
-            roomId: args?['roomId']?.toString() ?? 'global',
-          );
-        },
-        '/cards': (context) => const CardHubScreen(),
-        '/card': (context) => const CardHubScreen(),
-        '/my-cards': (context) => const MyCardDashboardScreen(),
-        '/card/detail': (context) {
-          final args = ModalRoute.of(context)?.settings.arguments
-              as Map<String, dynamic>?;
-          return CardProductDetailScreen(
-            cardId: args?['cardId']?.toString() ?? '',
-          );
-        },
-        '/point-stay': (context) => const PointStayScreen(),
         '/giftcard/deal': (context) {
           final args = ModalRoute.of(context)?.settings.arguments
               as Map<String, dynamic>?;

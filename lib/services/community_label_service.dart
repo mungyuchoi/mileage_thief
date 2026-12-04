@@ -1,8 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../models/card_product_model.dart';
 import '../models/community_label_model.dart';
-import 'card_catalog_service.dart';
+import '../utils/async_value_cache.dart';
 
 class CommunityLabelService {
   CommunityLabelService({
@@ -10,6 +9,8 @@ class CommunityLabelService {
   }) : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
+  static final _browseCache = AsyncValueCache<CommunityLabelBrowseData>(
+      ttl: const Duration(minutes: 5));
 
   Future<List<CommunityLabel>> search(String rawQuery) async {
     final query = rawQuery.trim();
@@ -25,22 +26,20 @@ class CommunityLabelService {
         .toList(growable: false);
   }
 
-  Future<CommunityLabelBrowseData> browse() async {
+  Future<CommunityLabelBrowseData> browse({bool forceRefresh = false}) =>
+      _browseCache.get(_fetchBrowse, forceRefresh: forceRefresh);
+
+  Future<CommunityLabelBrowseData> _fetchBrowse() async {
     final branchItemsFuture = _loadBranchItems();
     final giftcardItemsFuture = _loadGiftcardItems();
-    final cardGroupsFuture = _loadCardGroups();
-    final featureItems = _loadPointStayFeatureItems();
     final results = await Future.wait<Object>([
       branchItemsFuture,
       giftcardItemsFuture,
-      cardGroupsFuture,
     ]);
 
     return CommunityLabelBrowseData(
       branchItems: results[0] as List<CommunityLabelBrowseItem>,
       giftcardItems: results[1] as List<CommunityLabelBrowseItem>,
-      cardGroups: results[2] as List<CommunityLabelGroup>,
-      featureItems: featureItems,
     );
   }
 
@@ -117,8 +116,6 @@ class CommunityLabelService {
     return [
       ...data.branchItems,
       ...data.giftcardItems,
-      for (final group in data.cardGroups) ...group.items,
-      ...data.featureItems,
     ];
   }
 
@@ -147,90 +144,6 @@ class CommunityLabelService {
       description: '상품권 브랜드',
       sortOrder: sortOrder,
     );
-  }
-
-  static CommunityLabelBrowseItem cardItemFromProduct(
-    CatalogCardProduct product,
-  ) {
-    return CommunityLabelBrowseItem(
-      label: CommunityLabel.card(
-        cardId: product.id,
-        name: product.name,
-        issuerName: product.issuerName,
-      ),
-      description: product.cardTypeLabel,
-      groupId: product.issuerId ?? '',
-      groupName: product.issuerName,
-    );
-  }
-
-  static List<CommunityLabelGroup> groupCardItems({
-    required Iterable<CommunityLabelBrowseItem> cardItems,
-    required Iterable<CommunityLabelGroupInfo> issuers,
-  }) {
-    final visibleIssuers = issuers
-        .where((issuer) => issuer.title.trim().isNotEmpty)
-        .toList(growable: false)
-      ..sort((a, b) => a.title.compareTo(b.title));
-    final issuerById = {
-      for (final issuer in visibleIssuers)
-        if (issuer.id.trim().isNotEmpty) issuer.id.trim(): issuer,
-    };
-    final issuerByName = {
-      for (final issuer in visibleIssuers) _normalize(issuer.title): issuer,
-    };
-
-    final grouped = <String, List<CommunityLabelBrowseItem>>{};
-    final titles = <String, String>{};
-    final order = <String, int>{};
-
-    for (var i = 0; i < visibleIssuers.length; i++) {
-      final issuer = visibleIssuers[i];
-      final key = issuer.id.trim().isNotEmpty
-          ? 'issuer:${issuer.id.trim()}'
-          : 'issuer-name:${_normalize(issuer.title)}';
-      grouped[key] = <CommunityLabelBrowseItem>[];
-      titles[key] = issuer.title;
-      order[key] = i;
-    }
-
-    const otherKey = 'other';
-    for (final item in cardItems) {
-      final issuerByItemId = issuerById[item.groupId.trim()];
-      final issuerByItemName = issuerByName[_normalize(item.groupName)];
-      final issuer = issuerByItemId ?? issuerByItemName;
-      final key = issuer == null
-          ? otherKey
-          : issuer.id.trim().isNotEmpty
-              ? 'issuer:${issuer.id.trim()}'
-              : 'issuer-name:${_normalize(issuer.title)}';
-      grouped.putIfAbsent(key, () => <CommunityLabelBrowseItem>[]);
-      titles.putIfAbsent(key, () => issuer?.title ?? '기타 카드사');
-      order.putIfAbsent(
-        key,
-        () => issuer == null ? 9999 : visibleIssuers.length,
-      );
-      grouped[key]!.add(item);
-    }
-
-    final groups =
-        grouped.entries.where((entry) => entry.value.isNotEmpty).map((entry) {
-      final items = entry.value
-        ..sort((a, b) => a.label.displayName.compareTo(b.label.displayName));
-      return CommunityLabelGroup(
-        id: entry.key,
-        title: titles[entry.key] ?? '기타 카드사',
-        items: List<CommunityLabelBrowseItem>.unmodifiable(items),
-        sortOrder: order[entry.key] ?? 9999,
-      );
-    }).toList()
-          ..sort((a, b) {
-            final orderCompare = a.sortOrder.compareTo(b.sortOrder);
-            if (orderCompare != 0) return orderCompare;
-            return a.title.compareTo(b.title);
-          });
-
-    return groups;
   }
 
   Future<List<CommunityLabelBrowseItem>> _loadBranchItems() async {
@@ -267,46 +180,6 @@ class CommunityLabelService {
     return items;
   }
 
-  Future<List<CommunityLabelGroup>> _loadCardGroups() async {
-    final productsFuture = CardCatalogService.productsRef.limit(240).get();
-    final issuersFuture = CardCatalogService.cardIssuersRef
-        .where('isVisible', isEqualTo: true)
-        .limit(80)
-        .get();
-    final productsSnap = await productsFuture;
-    final issuersSnap = await issuersFuture;
-
-    final cardItems = productsSnap.docs
-        .map(CatalogCardProduct.fromFirestore)
-        .map(cardItemFromProduct)
-        .toList(growable: false);
-    final issuers = issuersSnap.docs
-        .map(CardIssuer.fromFirestore)
-        .where((issuer) => issuer.isVisible)
-        .map(
-          (issuer) => CommunityLabelGroupInfo(
-            id: issuer.id,
-            title: issuer.nameKo,
-          ),
-        )
-        .toList(growable: false);
-
-    return groupCardItems(cardItems: cardItems, issuers: issuers);
-  }
-
-  List<CommunityLabelBrowseItem> _loadPointStayFeatureItems() {
-    return CommunityLabel.pointStayFeatures().asMap().entries.map((entry) {
-      final label = entry.value;
-      return CommunityLabelBrowseItem(
-        label: label,
-        description: label.targetId == CommunityLabel.pointStayFeatureId
-            ? '포인트 숙박 전체'
-            : '호텔 프로그램',
-        sortOrder: entry.key,
-      );
-    }).toList(growable: false);
-  }
-
   static List<CommunityLabelBrowseItem> _dedupeItems(
     Iterable<CommunityLabelBrowseItem> items,
   ) {
@@ -326,12 +199,8 @@ class CommunityLabelService {
         return 0;
       case 'giftcard':
         return 1;
-      case 'card':
-        return 2;
       case 'calculator':
         return 3;
-      case 'feature':
-        return 4;
       default:
         return 9;
     }
@@ -345,14 +214,10 @@ class CommunityLabelService {
 class CommunityLabelBrowseData {
   final List<CommunityLabelBrowseItem> branchItems;
   final List<CommunityLabelBrowseItem> giftcardItems;
-  final List<CommunityLabelGroup> cardGroups;
-  final List<CommunityLabelBrowseItem> featureItems;
 
   const CommunityLabelBrowseData({
     required this.branchItems,
     required this.giftcardItems,
-    required this.cardGroups,
-    this.featureItems = const <CommunityLabelBrowseItem>[],
   });
 }
 
@@ -369,29 +234,5 @@ class CommunityLabelBrowseItem {
     this.groupId = '',
     this.groupName = '',
     this.sortOrder = 9999,
-  });
-}
-
-class CommunityLabelGroup {
-  final String id;
-  final String title;
-  final List<CommunityLabelBrowseItem> items;
-  final int sortOrder;
-
-  const CommunityLabelGroup({
-    required this.id,
-    required this.title,
-    required this.items,
-    this.sortOrder = 9999,
-  });
-}
-
-class CommunityLabelGroupInfo {
-  final String id;
-  final String title;
-
-  const CommunityLabelGroupInfo({
-    required this.id,
-    required this.title,
   });
 }

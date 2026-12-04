@@ -10,12 +10,6 @@ class NotificationPreferenceService {
   static const String communityPostComment = 'community_post_comment';
   static const String communityCommentReply = 'community_comment_reply';
   static const String communityCommentLike = 'community_comment_like';
-  static const String radarAll = 'radar_all';
-  static const String radarMileageSeat = 'radar_mileage_seat';
-  static const String radarCancelAlert = 'radar_cancel_alert';
-  static const String radarFlightDeal = 'radar_flight_deal';
-  static const String radarGiftcard = 'radar_giftcard';
-  static const String radarBenefitNews = 'radar_benefit_news';
   static const String giftcardPriceSurge = 'giftcard_price_surge';
   static const String giftcardHigh30d = 'giftcard_high_30d';
   static const String giftcardSangtech = 'giftcard_sangtech';
@@ -26,12 +20,6 @@ class NotificationPreferenceService {
     communityPostComment: true,
     communityCommentReply: true,
     communityCommentLike: true,
-    radarAll: true,
-    radarMileageSeat: true,
-    radarCancelAlert: true,
-    radarFlightDeal: true,
-    radarGiftcard: true,
-    radarBenefitNews: true,
     giftcardPriceSurge: true,
     giftcardHigh30d: true,
     giftcardSangtech: true,
@@ -43,7 +31,6 @@ class NotificationPreferenceService {
     communityPostComment: 'post_comment_notification',
     communityCommentReply: 'comment_reply_notification',
     communityCommentLike: 'comment_like_notification',
-    radarAll: 'radar_notification',
   };
 
   static String _cacheKey(String key) => 'notification_preference_$key';
@@ -169,17 +156,9 @@ class NotificationPreferenceService {
       return preferences[communityKey] ?? true;
     }
 
-    if (type == 'radar_match') {
-      final radarType = data['radarType']?.toString();
-      final radarKey = _radarPreferenceKey(radarType);
-      return (preferences[radarAll] ?? true) &&
-          (radarKey == null || (preferences[radarKey] ?? true));
-    }
+    if (type == 'radar_match') return false;
 
-    if (type == 'giftcard_deal') {
-      return (preferences[radarAll] ?? true) &&
-          (preferences[radarGiftcard] ?? true);
-    }
+    if (type == 'giftcard_deal') return true;
 
     // 상품권 푸시(P1~P4): type == preference key (1:1 대응)
     if (type != null && defaultPreferences.containsKey(type)) {
@@ -199,23 +178,6 @@ class NotificationPreferenceService {
         return communityCommentReply;
       case 'comment_like':
         return communityCommentLike;
-      default:
-        return null;
-    }
-  }
-
-  static String? _radarPreferenceKey(String? radarType) {
-    switch (radarType) {
-      case 'mileageSeat':
-        return radarMileageSeat;
-      case 'cancelAlert':
-        return radarCancelAlert;
-      case 'flightDeal':
-        return radarFlightDeal;
-      case 'giftcard':
-        return radarGiftcard;
-      case 'benefitNews':
-        return radarBenefitNews;
       default:
         return null;
     }

@@ -1,39 +1,4 @@
 class CommunityLabel {
-  static const String pointStayFeatureId = 'point_stay';
-  static const String marriottFeatureId = 'point_stay_marriott';
-  static const String accorFeatureId = 'point_stay_accor';
-  static const String hiltonFeatureId = 'point_stay_hilton';
-  static const String ihgFeatureId = 'point_stay_ihg';
-  static const String hyattFeatureId = 'point_stay_hyatt';
-
-  static const List<String> pointStayFeatureIds = <String>[
-    pointStayFeatureId,
-    marriottFeatureId,
-    accorFeatureId,
-    hiltonFeatureId,
-    ihgFeatureId,
-    hyattFeatureId,
-  ];
-
-  static const Map<String, String> _pointStayFeatureNames = <String, String>{
-    pointStayFeatureId: '포인트 숙박',
-    marriottFeatureId: '메리어트',
-    accorFeatureId: '아코르',
-    hiltonFeatureId: '힐튼',
-    ihgFeatureId: 'IHG',
-    hyattFeatureId: '하얏트',
-  };
-
-  static const Map<String, String> _pointStayFeatureSubtitles =
-      <String, String>{
-    pointStayFeatureId: '포숙',
-    marriottFeatureId: 'Marriott Bonvoy',
-    accorFeatureId: 'Accor Live Limitless',
-    hiltonFeatureId: 'Hilton Honors',
-    ihgFeatureId: 'IHG One Rewards',
-    hyattFeatureId: 'World of Hyatt',
-  };
-
   final String key;
   final String type;
   final String targetId;
@@ -84,24 +49,6 @@ class CommunityLabel {
     );
   }
 
-  factory CommunityLabel.card({
-    required String cardId,
-    required String name,
-    String issuerName = '',
-  }) {
-    final id = cardId.trim();
-    final issuer = issuerName.trim();
-    return CommunityLabel(
-      key: 'card:$id',
-      type: 'card',
-      targetId: id,
-      displayName: name.trim().isEmpty ? id : name.trim(),
-      subtitle: issuer.isEmpty ? '카드' : issuer,
-      linkValue: 'card:$id',
-      sourcePath: 'cards/catalog/cardProducts/$id',
-    );
-  }
-
   factory CommunityLabel.giftcardCalculator() {
     return const CommunityLabel(
       key: 'calculator:giftcard',
@@ -112,47 +59,6 @@ class CommunityLabel {
       linkValue: 'calculator:giftcard',
       sourcePath: '',
     );
-  }
-
-  factory CommunityLabel.feature({
-    required String featureId,
-    required String name,
-    String subtitle = '기능',
-  }) {
-    final id = featureId.trim();
-    final displayName = name.trim();
-    return CommunityLabel(
-      key: 'feature:$id',
-      type: 'feature',
-      targetId: id,
-      displayName: displayName.isEmpty ? id : displayName,
-      subtitle: subtitle.trim(),
-      linkValue: 'feature:$id',
-      sourcePath: 'communityFeatures/$id',
-    );
-  }
-
-  factory CommunityLabel.pointStay() {
-    return CommunityLabel.pointStayFeature(
-      featureId: pointStayFeatureId,
-    );
-  }
-
-  factory CommunityLabel.pointStayFeature({
-    required String featureId,
-  }) {
-    final id = featureId.trim();
-    return CommunityLabel.feature(
-      featureId: id,
-      name: _pointStayFeatureNames[id] ?? id,
-      subtitle: _pointStayFeatureSubtitles[id] ?? '포숙',
-    );
-  }
-
-  static List<CommunityLabel> pointStayFeatures() {
-    return pointStayFeatureIds
-        .map((id) => CommunityLabel.pointStayFeature(featureId: id))
-        .toList(growable: false);
   }
 
   factory CommunityLabel.fromMap(Map<String, dynamic> map) {
@@ -188,6 +94,7 @@ class CommunityLabel {
   }
 
   bool get isValid =>
+      const {'branch', 'giftcard', 'calculator'}.contains(type) &&
       key.trim().isNotEmpty &&
       type.trim().isNotEmpty &&
       targetId.trim().isNotEmpty &&
@@ -237,25 +144,9 @@ class CommunityLabel {
       );
     }
 
-    for (final id in _stringList(refs['cardIds'])) {
-      labels.add(CommunityLabel.card(cardId: id, name: id));
-    }
-    final cardId = _string(refs['cardId']);
-    if (cardId.isNotEmpty) {
-      labels.add(CommunityLabel.card(cardId: cardId, name: cardId));
-    }
-
     final calculators = _stringList(refs['calculatorKinds']);
     if (calculators.contains('giftcard')) {
       labels.add(CommunityLabel.giftcardCalculator());
-    }
-
-    for (final id in _stringList(refs['featureKinds'])) {
-      labels.add(CommunityLabel.pointStayFeature(featureId: id));
-    }
-    final featureKind = _string(refs['featureKind']);
-    if (featureKind.isNotEmpty) {
-      labels.add(CommunityLabel.pointStayFeature(featureId: featureKind));
     }
 
     return dedupe(labels);
@@ -277,9 +168,7 @@ class CommunityLabelPayload {
     final labels = CommunityLabel.dedupe(rawLabels);
     final branchIds = <String>[];
     final giftcardIds = <String>[];
-    final cardIds = <String>[];
     final calculatorKinds = <String>[];
-    final featureKinds = <String>[];
 
     for (final label in labels) {
       switch (label.type) {
@@ -289,14 +178,8 @@ class CommunityLabelPayload {
         case 'giftcard':
           giftcardIds.add(label.targetId);
           break;
-        case 'card':
-          cardIds.add(label.targetId);
-          break;
         case 'calculator':
           calculatorKinds.add(label.targetId);
-          break;
-        case 'feature':
-          featureKinds.add(label.targetId);
           break;
       }
     }
@@ -310,16 +193,8 @@ class CommunityLabelPayload {
       entityRefs['giftcardIds'] = giftcardIds;
       entityRefs['giftcardId'] = giftcardIds.first;
     }
-    if (cardIds.isNotEmpty) {
-      entityRefs['cardIds'] = cardIds;
-      entityRefs['cardId'] = cardIds.first;
-    }
     if (calculatorKinds.isNotEmpty) {
       entityRefs['calculatorKinds'] = calculatorKinds;
-    }
-    if (featureKinds.isNotEmpty) {
-      entityRefs['featureKinds'] = featureKinds;
-      entityRefs['featureKind'] = featureKinds.first;
     }
 
     return CommunityLabelPayload(

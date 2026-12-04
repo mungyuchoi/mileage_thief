@@ -6,13 +6,10 @@ import 'ad_manage_screen.dart';
 import 'admin_category_manage_screen.dart';
 import 'admin_coupon_manage_screen.dart';
 import 'admin_giftcard_deal_source_screen.dart';
-import 'admin_hotel_request_manage_screen.dart';
 import 'admin_insight_manage_screen.dart';
-import 'admin_mock_exam_manage_screen.dart';
 import 'admin_report_manage_screen.dart';
 import 'admin_scrap_upload_screen.dart';
 import 'admin_version_manage_screen.dart';
-import 'card_catalog_screen.dart';
 import 'contest_manage_screen.dart';
 
 class AdminPageScreen extends StatefulWidget {
@@ -164,28 +161,10 @@ class _AdminPageScreenState extends State<AdminPageScreen> {
                       onTap: () => _open(const ContestManageScreen()),
                     ),
                     _AdminMenuTile(
-                      title: '마일고사 관리',
-                      description: '마일고사 회차의 공개, 잠금, 초안 상태를 관리합니다.',
-                      icon: Icons.quiz_outlined,
-                      onTap: () => _open(const AdminMockExamManageScreen()),
-                    ),
-                    _AdminMenuTile(
                       title: '신고 관리',
-                      description: '게시글, 댓글, 채팅 신고를 확인하고 처리합니다.',
+                      description: '게시글, 댓글 신고를 확인하고 처리합니다.',
                       icon: Icons.report_gmailerrorred_outlined,
                       onTap: () => _open(const AdminReportManageScreen()),
-                    ),
-                    _AdminMenuTile(
-                      title: '호텔 관리',
-                      description: '포인트 숙박에서 요청한 호텔 추가 요청을 확인합니다.',
-                      icon: Icons.hotel_outlined,
-                      onTap: () => _open(const AdminHotelRequestManageScreen()),
-                    ),
-                    _AdminMenuTile(
-                      title: '카드 DB 관리',
-                      description: '공용 카드 정보와 수정 히스토리를 확인합니다.',
-                      icon: Icons.credit_card_outlined,
-                      onTap: () => _open(const CardCatalogScreen()),
                     ),
                     _AdminMenuTile(
                       title: '상품권 특가 URL 관리',

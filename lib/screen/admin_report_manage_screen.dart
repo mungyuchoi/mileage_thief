@@ -28,16 +28,6 @@ class AdminReportManageScreen extends StatelessWidget {
               'comments',
             ),
       ),
-      _ReportKind(
-        key: 'chat_message',
-        tabLabel: '채팅',
-        title: '채팅 신고',
-        emptyText: '접수된 채팅 신고가 없습니다.',
-        collection:
-            firestore.collection('reports').doc('chat_messages').collection(
-                  'messages',
-                ),
-      ),
     ];
 
     return DefaultTabController(
@@ -579,11 +569,6 @@ String _targetSummary(Map<String, dynamic> data, String kind) {
           data['commentId'],
         ]),
       );
-    case 'chat_message':
-      final messageText = (data['messageText'] ?? '').toString().trim();
-      if (messageText.isNotEmpty) return messageText;
-      final imageCount = _stringList(data['imageUrls']).length;
-      return imageCount > 0 ? '사진 $imageCount장' : '';
     default:
       return _firstNonEmpty([data['targetId'], data['detailPath']]);
   }
@@ -595,8 +580,6 @@ String _targetAuthor(Map<String, dynamic> data, String kind) {
       return _authorName(data['postAuthor']);
     case 'comment':
       return _authorName(data['commentAuthor']);
-    case 'chat_message':
-      return _authorName(data['messageAuthor']);
     default:
       return '';
   }

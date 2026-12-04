@@ -44,7 +44,7 @@ class _CommunityLabelPickerSheetState extends State<CommunityLabelPickerSheet>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
     _selectedLabels = CommunityLabel.dedupe(widget.selectedLabels)
         .take(widget.maxLabels)
         .toList(growable: false);
@@ -237,7 +237,7 @@ class _CommunityLabelPickerSheetState extends State<CommunityLabelPickerSheet>
                 textInputAction: TextInputAction.search,
                 style: const TextStyle(color: Colors.black),
                 decoration: InputDecoration(
-                  hintText: '지점, 상품권, 카드명, 포숙 검색',
+                  hintText: '지점, 상품권 검색',
                   hintStyle: const TextStyle(color: Colors.black38),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _query.isEmpty
@@ -377,8 +377,6 @@ class _CommunityLabelPickerSheetState extends State<CommunityLabelPickerSheet>
           tabs: const [
             Tab(text: '지점'),
             Tab(text: '상품권'),
-            Tab(text: '카드'),
-            Tab(text: '포숙'),
           ],
         ),
         Expanded(
@@ -392,11 +390,6 @@ class _CommunityLabelPickerSheetState extends State<CommunityLabelPickerSheet>
               _buildItemList(
                 items: data.giftcardItems,
                 emptyText: '등록된 상품권 브랜드가 없습니다.',
-              ),
-              _buildCardGroups(data.cardGroups),
-              _buildItemList(
-                items: data.featureItems,
-                emptyText: '등록된 포숙 라벨이 없습니다.',
               ),
             ],
           ),
@@ -427,54 +420,6 @@ class _CommunityLabelPickerSheetState extends State<CommunityLabelPickerSheet>
           label: item.label,
           description:
               item.description.isEmpty ? item.label.subtitle : item.description,
-        );
-      },
-    );
-  }
-
-  Widget _buildCardGroups(List<CommunityLabelGroup> groups) {
-    if (groups.isEmpty) {
-      return const Center(
-        child: Text(
-          '등록된 카드가 없습니다.',
-          style: TextStyle(color: Colors.black54),
-        ),
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.only(top: 8, bottom: 10),
-      itemCount: groups.length,
-      itemBuilder: (context, index) {
-        final group = groups[index];
-        return ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-          childrenPadding: const EdgeInsets.only(left: 8),
-          leading: CircleAvatar(
-            backgroundColor: const Color(0xFFF8F4EF),
-            foregroundColor: widget.accentColor,
-            child: const Icon(Icons.account_balance_outlined, size: 20),
-          ),
-          title: Text(
-            group.title,
-            style: const TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          subtitle: Text(
-            '${group.items.length}개 카드',
-            style: const TextStyle(color: Colors.black54, fontSize: 12),
-          ),
-          children: [
-            for (final item in group.items)
-              _buildLabelTile(
-                label: item.label,
-                description: item.description.isEmpty
-                    ? item.label.subtitle
-                    : item.description,
-                dense: true,
-              ),
-          ],
         );
       },
     );

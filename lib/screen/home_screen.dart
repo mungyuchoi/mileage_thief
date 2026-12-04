@@ -34,12 +34,10 @@ import 'notification_settings_screen.dart';
 import 'language_settings_screen.dart';
 import '../l10n/app_locale.dart';
 import 'useful_info_screen.dart';
-import 'world_map_screen.dart';
 import 'user_scrap_upload_screen.dart';
 import 'user_report_history_screen.dart';
 import '../widgets/gift_action_pill.dart';
 import '../widgets/segment_tab_bar.dart';
-import '../widgets/community_chat_floating_button.dart';
 import '../branch/card_step.dart';
 import '../branch/wheretobuy_manage.dart';
 import '../branch/wheretobuy_step.dart';
@@ -48,7 +46,6 @@ import 'gift/gift_sell_screen.dart';
 import 'branch/branch_step1.dart';
 import 'branch/branch_list_tab.dart';
 import 'admin_page_screen.dart';
-import 'community_chat_screen.dart';
 
 // NoticePopupDialog
 class NoticePopupDialog extends StatelessWidget {
@@ -224,13 +221,9 @@ class ForceUpdateDialog extends StatelessWidget {
 enum _HomeTab {
   usefulInfo,
   community,
-  worldMap,
   giftcard,
   profile,
 }
-
-const String _communityChatIconAsset =
-    'asset/icon/kakaotalk_sharing_btn_medium.png';
 
 class _HomeTabDestination {
   final String label;
@@ -254,11 +247,6 @@ const List<_HomeTabDestination> _homeTabDestinations = [
     label: '커뮤니티',
     outlinedIcon: Icons.forum_outlined,
     filledIcon: Icons.forum_rounded,
-  ),
-  _HomeTabDestination(
-    label: '세계지도',
-    outlinedIcon: Icons.public_outlined,
-    filledIcon: Icons.public_rounded,
   ),
   _HomeTabDestination(
     label: '상품권',
@@ -333,14 +321,10 @@ class _HomeBottomNavigationBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  /// 제공되면 좌측에 '접기' 핸들(<)을 노출(세계지도 탭 전용).
-  final VoidCallback? onCollapse;
-
   const _HomeBottomNavigationBar({
     super.key,
     required this.currentIndex,
     required this.onTap,
-    this.onCollapse,
   });
 
   @override
@@ -361,114 +345,57 @@ class _HomeBottomNavigationBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (onCollapse != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 2),
+          ...List.generate(_homeTabDestinations.length, (index) {
+            final destination = _homeTabDestinations[index];
+            final selected = index == currentIndex;
+            final selectedAccent = currentIndex == _HomeTab.giftcard.index
+                ? GiftcardColors.accent
+                : McColors.accent;
+            final selectedAccentSoft = currentIndex == _HomeTab.giftcard.index
+                ? GiftcardColors.accentSoft
+                : McColors.accentSoft;
+            return Expanded(
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                onTap: onCollapse,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 6, vertical: 6),
-                  child: Icon(
-                    Icons.chevron_left_rounded,
-                    size: 22,
-                    color: McColors.mutedLight,
+                onTap: () => onTap(index),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(
+                    color: selected ? selectedAccentSoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        selected
+                            ? destination.filledIcon
+                            : destination.outlinedIcon,
+                        size: 21,
+                        color: selected ? selectedAccent : McColors.mutedLight,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        destination.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: index == _HomeTab.usefulInfo.index
+                              ? _mileageSettingActionTitleTextStyle.fontWeight
+                              : FontWeight.w700,
+                          color: selected ? selectedAccent : McColors.muted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ...List.generate(_homeTabDestinations.length, (index) {
-          final destination = _homeTabDestinations[index];
-          final selected = index == currentIndex;
-          final selectedAccent = currentIndex == _HomeTab.giftcard.index
-              ? GiftcardColors.accent
-              : McColors.accent;
-          final selectedAccentSoft = currentIndex == _HomeTab.giftcard.index
-              ? GiftcardColors.accentSoft
-              : McColors.accentSoft;
-          return Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => onTap(index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                decoration: BoxDecoration(
-                  color: selected ? selectedAccentSoft : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      selected
-                          ? destination.filledIcon
-                          : destination.outlinedIcon,
-                      size: 21,
-                      color: selected ? selectedAccent : McColors.mutedLight,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      destination.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: index == _HomeTab.usefulInfo.index
-                            ? _mileageSettingActionTitleTextStyle.fontWeight
-                            : FontWeight.w700,
-                        color: selected ? selectedAccent : McColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
+            );
+          }),
         ],
-      ),
-    );
-  }
-}
-
-/// 세계지도 탭에서 하단 내비를 접었을 때 좌하단에 남는 '<' 플로팅 버튼.
-/// 탭하면 내비가 다시 펼쳐진다.
-class _CollapsedNavButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _CollapsedNavButton({super.key, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(26),
-        onTap: onTap,
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.94),
-            shape: BoxShape.circle,
-            border: Border.all(color: McColors.line, width: 0.8),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.10),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.chevron_left_rounded,
-            size: 26,
-            color: McColors.accent,
-          ),
-        ),
       ),
     );
   }
@@ -485,7 +412,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // GlobalKey for old AirportScreen removed
   // 백그라운드 복귀 시 OS가 앱 프로세스를 종료(메모리/배터리 정책)하면
   // 콜드 스타트로 첫 탭으로 초기화된다. 마지막 탭을 저장해 두고 복원한다.
-  static const String _lastTabPrefKey = 'home_last_tab_index';
+  static const String _lastTabPrefKey = 'home_last_tab_name_v2';
   _HomeTab _currentTab = _HomeTab.usefulInfo;
   final DatabaseReference _versionReference =
       FirebaseDatabase.instance.ref("VERSION");
@@ -513,46 +440,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   int get _currentIndex => _currentTab.index;
 
-  // 세계지도 탭에서 하단 내비를 '<' 플로팅 버튼으로 축소했는지 여부.
-  bool _worldNavCollapsed = false;
-
-  // ── 세계지도(WebView) 세션 유지 ──────────────────────────
-  // 다른 탭에 갔다 와도 로딩 없이 이어서. 추천 유지 시간이 지나면 폐기 후
-  // 다음 진입 시 새로 로드(메모리·배터리 절약).
-  static const Duration _worldMapKeepAlive = Duration(minutes: 5);
-  bool _worldMapAlive = false;
-  Timer? _worldMapTtlTimer;
-  Key _worldMapKey = UniqueKey();
-  // 세계지도 웹뷰 reload(refresh 버튼)용. 흰 화면으로 멈췄을 때 강제 재로딩.
-  final GlobalKey<WorldMapScreenState> _worldMapStateKey =
-      GlobalKey<WorldMapScreenState>();
-
-  /// 탭 전환 시 세계지도 WebView를 살릴지/폐기 예약할지 결정.
-  /// [next]로 바뀌기 직전(_currentTab은 아직 이전 탭)에 호출한다.
-  void _handleWorldMapKeepAlive(_HomeTab next) {
-    if (next == _HomeTab.worldMap) {
-      // 진입(또는 복귀): 살리고 폐기 타이머 취소.
-      _worldMapAlive = true;
-      _worldMapTtlTimer?.cancel();
-      _worldMapTtlTimer = null;
-    } else if (_currentTab == _HomeTab.worldMap && _worldMapAlive) {
-      // 세계지도를 떠남: 유지 시간 뒤 폐기(다음 진입 시 새 로드).
-      _worldMapTtlTimer?.cancel();
-      _worldMapTtlTimer = Timer(_worldMapKeepAlive, () {
-        if (!mounted) return;
-        setState(() {
-          _worldMapAlive = false;
-          _worldMapKey = UniqueKey();
-        });
-      });
-    }
-  }
-
   void _selectHomeTab(_HomeTab tab) {
     setState(() {
-      _handleWorldMapKeepAlive(tab);
-      // 세계지도 진입 시 자동 축소, 다른 탭은 항상 펼침.
-      _worldNavCollapsed = tab == _HomeTab.worldMap;
       if (tab != _HomeTab.giftcard) {
         _giftFabOpen = false;
         _isScrolling = false;
@@ -572,7 +461,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     unawaited(() async {
       try {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setInt(_lastTabPrefKey, tab.index);
+        await prefs.setString(_lastTabPrefKey, tab.name);
       } catch (e) {
         debugPrint('마지막 탭 저장 실패: $e');
       }
@@ -583,10 +472,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Future<void> _restoreLastTab() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final index = prefs.getInt(_lastTabPrefKey);
-      if (index == null) return;
-      if (index < 0 || index >= _HomeTab.values.length) return;
-      final tab = _HomeTab.values[index];
+      final name = prefs.getString(_lastTabPrefKey);
+      final tab = _HomeTab.values.where((tab) => tab.name == name).firstOrNull;
+      if (tab == null) return;
       if (!mounted || tab == _currentTab) return;
       _selectHomeTab(tab);
     } catch (e) {
@@ -702,7 +590,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _worldMapTtlTimer?.cancel();
     _giftcardTabController.removeListener(_handleGiftcardTabChanged);
     _giftcardTabController.dispose();
     super.dispose();
@@ -712,7 +599,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return switch (tab) {
       _HomeTab.usefulInfo => 'guide',
       _HomeTab.community => 'community',
-      _HomeTab.worldMap => 'world_map',
       _HomeTab.giftcard => 'giftcard',
       _HomeTab.profile => 'profile',
     };
@@ -850,9 +736,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _selectTab(int index) {
     final nextTab = _HomeTab.values[index];
     setState(() {
-      _handleWorldMapKeepAlive(nextTab);
-      // 세계지도 진입 시 자동 축소, 다른 탭은 항상 펼침.
-      _worldNavCollapsed = nextTab == _HomeTab.worldMap;
       if (nextTab == _HomeTab.community) {
         _communityInitialBoardId = 'all';
         _communityInitialBoardName = '전체글';
@@ -906,7 +789,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   List<Widget> _buildDefaultAppBarActions() {
     return <Widget>[
       _buildShareAppBarAction(),
-      _buildCommunityChatAppBarAction(),
     ];
   }
 
@@ -914,20 +796,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return IconButton(
       icon: const Icon(Icons.share, color: Colors.black),
       onPressed: _shareApp,
-    );
-  }
-
-  Widget _buildCommunityChatAppBarAction() {
-    return IconButton(
-      icon: ClipOval(
-        child: Image.asset(
-          _communityChatIconAsset,
-          width: 30,
-          height: 30,
-          fit: BoxFit.cover,
-        ),
-      ),
-      onPressed: _launchOpenChat,
     );
   }
 
@@ -966,10 +834,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             color: Colors.white,
             onSelected: (value) async {
               if (value == 'manage_cards') {
-                await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const CardManagePage()));
+                await Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const CardManagePage()));
               }
             },
             itemBuilder: (context) => const [
@@ -1054,20 +920,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (navigationResult == true) {
       (_giftcardInfoKey.currentState as dynamic)?.refresh();
     }
-  }
-
-  void _openCommunityChat() {
-    unawaited(
-        AnalyticsService.instance.logAction('community_chat_open', params: {
-      'source': 'home_fab',
-    }));
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: const RouteSettings(name: 'community_chat'),
-        builder: (_) => const CommunityChatScreen(),
-      ),
-    );
   }
 
   void _openGiftcardGuide() {
@@ -1358,8 +1210,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       child: Scaffold(
         extendBody: true,
         backgroundColor: const Color.fromRGBO(242, 242, 247, 1.0),
-        appBar: (_currentTab == _HomeTab.community ||
-                _currentTab == _HomeTab.worldMap)
+        appBar: (_currentTab == _HomeTab.community)
             ? null
             : _buildHomeAppBar(
                 actions: _currentTab == _HomeTab.profile
@@ -1370,119 +1221,24 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
         body: Stack(
           children: [
-            // 세계지도 외 탭: 현재 탭 페이지.
-            if (_currentTab != _HomeTab.worldMap)
-              Positioned.fill(child: _buildCurrentTabPage()),
-            // 세계지도: 살아있는 동안 트리에 유지(Offstage)해 세션을 보존.
-            // 활성일 때만 표시되고, 유지 시간이 지나면 트리에서 제거되어 폐기된다.
-            if (_worldMapAlive)
-              Positioned.fill(
-                child: Offstage(
-                  offstage: _currentTab != _HomeTab.worldMap,
-                  child: TickerMode(
-                    enabled: _currentTab == _HomeTab.worldMap,
-                    child: KeyedSubtree(
-                      key: _worldMapKey,
-                      child: WorldMapScreen(key: _worldMapStateKey),
-                    ),
-                  ),
-                ),
-              ),
-            // 세계지도 탭 + 하단 내비가 펼쳐진(전체 탭) 상태에서만 노출.
-            // 웹뷰가 흰 화면으로 멈췄을 때 좌하단 refresh 버튼으로 재로딩.
-            if (_currentTab == _HomeTab.worldMap && !_worldNavCollapsed)
-              _buildWorldMapRefreshButton(),
+            Positioned.fill(child: _buildCurrentTabPage()),
             _buildFloatingBottomNav(),
           ],
-        ),
-        floatingActionButton: _currentTab == _HomeTab.usefulInfo
-            ? Padding(
-                padding: const EdgeInsets.only(bottom: 92),
-                child: CommunityChatFloatingButton(
-                  heroTag: 'guideCommunityChatFab',
-                  onPressed: _openCommunityChat,
-                ),
-              )
-            : null,
-      ),
-    );
-  }
-
-  Widget _buildWorldMapRefreshButton() {
-    return Positioned(
-      left: 20,
-      bottom: 97,
-      child: SafeArea(
-        top: false,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => _worldMapStateKey.currentState?.reloadWebView(),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.94),
-                shape: BoxShape.circle,
-                border: Border.all(color: McColors.line, width: 0.8),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.10),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Icon(
-                Icons.refresh_rounded,
-                size: 24,
-                color: McColors.accent,
-              ),
-            ),
-          ),
         ),
       ),
     );
   }
 
   Widget _buildFloatingBottomNav() {
-    final collapsed = _currentTab == _HomeTab.worldMap && _worldNavCollapsed;
-
-    // 펼침 ↔ 축소 전환을 부드럽게. 축소 시 왼쪽 하단 '<' 버튼만 남는다.
-    // 축소 버튼은 웹뷰(퍼즐 부스터 등) 하단 UI와 겹치지 않게 더 아래로 내린다.
     return Positioned(
-      left: collapsed ? 16 : 20,
-      right: collapsed ? null : 20,
-      bottom: collapsed ? 5 : 24,
+      left: 20,
+      right: 20,
+      bottom: 24,
       child: SafeArea(
         top: false,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          switchInCurve: Curves.easeOutBack,
-          switchOutCurve: Curves.easeIn,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.85, end: 1.0).animate(animation),
-              alignment: Alignment.bottomLeft,
-              child: child,
-            ),
-          ),
-          child: collapsed
-              ? _CollapsedNavButton(
-                  key: const ValueKey('nav-collapsed'),
-                  onTap: () => setState(() => _worldNavCollapsed = false),
-                )
-              : _HomeBottomNavigationBar(
-                  key: const ValueKey('nav-expanded'),
-                  currentIndex: _currentIndex,
-                  // 세계지도 탭에서는 다시 접을 수 있도록 콜백 전달.
-                  onCollapse: _currentTab == _HomeTab.worldMap
-                      ? () => setState(() => _worldNavCollapsed = true)
-                      : null,
-                  onTap: _selectTab,
-                ),
+        child: _HomeBottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: _selectTab,
         ),
       ),
     );
@@ -1502,9 +1258,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           onOpenGiftcard: () => _selectHomeTab(_HomeTab.giftcard),
           onOpenProfile: () => _selectHomeTab(_HomeTab.profile),
         );
-      case _HomeTab.worldMap:
-        // 세계지도는 body의 Offstage(KeepAlive)에서 렌더하므로 여기선 비움.
-        return const SizedBox.shrink();
       case _HomeTab.giftcard:
         return const SizedBox.shrink();
       case _HomeTab.profile:
@@ -1643,7 +1396,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         _MileageSettingActionTile(
                           icon: Icons.notifications_none_outlined,
                           title: '알림 설정',
-                          subtitle: '커뮤니티와 레이더 푸시 수신을 관리합니다.',
+                          subtitle: '커뮤니티 푸시 수신을 관리합니다.',
                           onTap: () {
                             Navigator.push(
                               settingsContext,

@@ -1074,8 +1074,8 @@ class _GiftcardBrandRatesPageState extends State<GiftcardBrandRatesPage>
       MaterialPageRoute(
         settings: const RouteSettings(name: 'community_post_create'),
         builder: (_) => CommunityPostCreateSimpleScreen(
-          initialBoardId: 'deal',
-          initialBoardName: '적립/카드 혜택',
+          initialBoardId: 'free',
+          initialBoardName: '자유게시판',
           initialLabels: [giftcardLabel.toMap()],
           entityRefs: {
             'giftcardIds': [widget.giftcardId],
@@ -1098,10 +1098,10 @@ class _GiftcardBrandRatesPageState extends State<GiftcardBrandRatesPage>
     const names = {
       'all': '전체글',
       'free': '자유게시판',
-      'deal': '적립/카드 혜택',
+      'deal': '커뮤니티',
       'milecatch_guide': '마일캐치 사용법',
-      'hotdeal': '핫딜',
-      'hot_deal': '핫딜',
+      'hotdeal': '커뮤니티',
+      'hot_deal': '커뮤니티',
       'question': '마일리지',
       'seats': '오늘의 좌석',
       'news': '오늘의 뉴스',

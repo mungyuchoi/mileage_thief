@@ -57,7 +57,7 @@ class FontConstants {
   ];
 
   // 폰트 굵기 라벨
-  static const Map<FontWeight, String> fontWeightLabels = {
+  static final Map<FontWeight, String> fontWeightLabels = {
     FontWeight.w300: '가늘게',
     FontWeight.w400: '보통',
     FontWeight.w500: '중간',

@@ -1010,8 +1010,8 @@ class _BranchDetailScreenState extends State<BranchDetailScreen>
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => CommunityPostCreateSimpleScreen(
-          initialBoardId: 'deal',
-          initialBoardName: '적립/카드 혜택',
+          initialBoardId: 'free',
+          initialBoardName: '자유게시판',
           initialLabels: [branchLabel.toMap()],
           entityRefs: {
             'branchIds': [widget.branchId],
@@ -1034,10 +1034,10 @@ class _BranchDetailScreenState extends State<BranchDetailScreen>
     const names = {
       'all': '전체글',
       'free': '자유게시판',
-      'deal': '적립/카드 혜택',
+      'deal': '커뮤니티',
       'milecatch_guide': '마일캐치 사용법',
-      'hotdeal': '핫딜',
-      'hot_deal': '핫딜',
+      'hotdeal': '커뮤니티',
+      'hot_deal': '커뮤니티',
       'question': '마일리지',
       'seats': '오늘의 좌석',
       'news': '오늘의 뉴스',

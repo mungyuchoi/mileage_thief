@@ -7,7 +7,6 @@ import 'dart:convert';
 
 import '../screen/giftcard_rates_screen.dart';
 import '../screen/giftcard_weekly_brief_screen.dart';
-import '../screen/radar_notification_screen.dart';
 import 'analytics_service.dart';
 import 'notification_preference_service.dart';
 
@@ -59,14 +58,6 @@ class NotificationService {
     'comment_like_notifications',
     '댓글 좋아요 알림',
     description: '내 댓글에 좋아요가 눌렸을 때 알림을 받습니다.',
-    importance: Importance.high,
-  );
-
-  static const AndroidNotificationChannel radarChannel =
-      AndroidNotificationChannel(
-    'radar_notifications',
-    '마일캐치 레이더 알림',
-    description: '저장한 레이더 조건에 맞는 좌석/특가/혜택 알림을 받습니다.',
     importance: Importance.high,
   );
 
@@ -177,7 +168,6 @@ class NotificationService {
       await androidImplementation
           .createNotificationChannel(commentReplyChannel);
       await androidImplementation.createNotificationChannel(commentLikeChannel);
-      await androidImplementation.createNotificationChannel(radarChannel);
       await androidImplementation
           .createNotificationChannel(giftcardPriceSurgeChannel);
       await androidImplementation
@@ -383,11 +373,6 @@ class NotificationService {
       'deal_id': (data['dealId'] ?? data['giftcardDealId'])?.toString(),
     });
 
-    if (type == 'radar_match') {
-      _navigateToRadarNotifications();
-      return;
-    }
-
     if (type == 'giftcard_deal') {
       final dealId = data['dealId'] ?? data['giftcardDealId'];
       if (dealId == null || dealId.toString().trim().isEmpty) {
@@ -455,9 +440,6 @@ class NotificationService {
         final commentId = data['commentId'];
         _navigateToPostDetailWithComment(
             postId, date, boardId, boardName, commentId);
-        break;
-      case 'radar_match':
-        _navigateToRadarNotifications();
         break;
       case 'giftcard_deal':
         final dealId = data['dealId'] ?? data['giftcardDealId'];
@@ -540,15 +522,6 @@ class NotificationService {
   }
 
   /// 레이더 알림함으로 이동
-  void _navigateToRadarNotifications() {
-    _runNavigationWhenReady(() {
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(
-          builder: (_) => const RadarNotificationScreen(),
-        ),
-      );
-    });
-  }
 
   void _navigateToGiftcardDeal(String dealId) {
     _runNavigationWhenReady(() {
@@ -649,8 +622,6 @@ class NotificationService {
         return '대댓글 알림';
       case 'comment_like_notifications':
         return '댓글 좋아요 알림';
-      case 'radar_notifications':
-        return '마일캐치 레이더 알림';
       case 'giftcard_price_surge_notifications':
         return '상품권 시세 급변동';
       case 'giftcard_high_30d_notifications':
@@ -675,8 +646,6 @@ class NotificationService {
         return '내 댓글에 대댓글이 달렸을 때 알림을 받습니다.';
       case 'comment_like_notifications':
         return '내 댓글에 좋아요가 눌렸을 때 알림을 받습니다.';
-      case 'radar_notifications':
-        return '저장한 레이더 조건에 맞는 좌석/특가/혜택 알림을 받습니다.';
       case 'giftcard_price_surge_notifications':
         return '주요 상품권 매입가가 크게 움직였을 때 속보를 받습니다.';
       case 'giftcard_high_30d_notifications':

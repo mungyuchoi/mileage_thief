@@ -1,10 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/async_value_cache.dart';
 
 class KoreanAirAwardDashboardService {
   KoreanAirAwardDashboardService({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
+  static final _caches =
+      Expando<AsyncValueCache<KoreanAirAwardDashboardData>>();
+
+  Future<KoreanAirAwardDashboardData> fetchDashboard(
+      {bool forceRefresh = false}) {
+    final cache = _caches[_firestore] ??=
+        AsyncValueCache<KoreanAirAwardDashboardData>(
+            ttl: const Duration(seconds: 30));
+    return cache.get(_fetchDashboard, forceRefresh: forceRefresh);
+  }
 
   static const List<KoreanAirAwardRouteConfig> routeConfigs = [
     KoreanAirAwardRouteConfig(arrivalAirport: 'PQC', arrivalCity: '푸꾸옥'),
@@ -20,7 +31,7 @@ class KoreanAirAwardDashboardService {
     KoreanAirAwardRouteConfig(arrivalAirport: 'SYD', arrivalCity: '시드니'),
   ];
 
-  Future<KoreanAirAwardDashboardData> fetchDashboard() async {
+  Future<KoreanAirAwardDashboardData> _fetchDashboard() async {
     final routes = await Future.wait(
       routeConfigs.map(_fetchRoute),
     );

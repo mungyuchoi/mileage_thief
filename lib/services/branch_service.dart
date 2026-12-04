@@ -2,15 +2,12 @@ import 'package:flutter_branch_sdk/flutter_branch_sdk.dart';
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../screen/branch/branch_detail_screen.dart';
-import '../screen/community_chat_screen.dart';
 import '../screen/community_screen.dart';
 import '../screen/community_detail_screen.dart';
 import '../screen/contest_detail_screen.dart';
 import '../screen/giftcard_deals_screen.dart';
 import '../screen/giftcard_rates_screen.dart';
-import '../screen/mock_exam/mock_exam_list_screen.dart';
 import '../screen/giftcard_settlement_screen.dart';
-import '../screen/point_stay_screen.dart';
 import 'analytics_service.dart';
 
 class BranchService {
@@ -106,41 +103,11 @@ class BranchService {
     ]);
     _logBranchDeepLinkOpen(data, destination: destination);
 
-    if (_isChatDestination(destination) ||
-        _chatRoomIdFromLinkValue(linkValue) != null) {
-      final roomId = _firstStringValue(data, const [
-            'roomId',
-            'chatRoomId',
-          ]) ??
-          _chatRoomIdFromLinkValue(linkValue) ??
-          'global';
-      debugPrint('실제 딥링크 클릭 감지 - 채팅으로 이동: $roomId');
-      _navigateToChat(roomId);
-      return;
-    }
-
     // 콘테스트 딥링크 처리
     final contestId = data['contestId']?.toString();
     if (contestId != null) {
       debugPrint('실제 딥링크 클릭 감지 - 콘테스트로 이동: $contestId');
       _navigateToContest(contestId);
-      return;
-    }
-
-    final cardId = data['cardId']?.toString();
-    final linkCardId = _cardIdFromLinkValue(linkValue);
-    final resolvedCardId =
-        cardId?.trim().isNotEmpty == true ? cardId!.trim() : linkCardId;
-    if (resolvedCardId != null && resolvedCardId.trim().isNotEmpty) {
-      debugPrint('실제 딥링크 클릭 감지 - 카드 상세로 이동: $resolvedCardId');
-      _navigateToCard(resolvedCardId.trim());
-      return;
-    }
-
-    if (_isCardCatalogDestination(destination) ||
-        _isCardCatalogDestination(linkValue)) {
-      debugPrint('실제 딥링크 클릭 감지 - 카드 목록으로 이동');
-      _navigateToCards();
       return;
     }
 
@@ -157,23 +124,6 @@ class BranchService {
         _isGiftcardDealDestination(linkValue)) {
       debugPrint('실제 딥링크 클릭 감지 - 상품권 특가 목록으로 이동');
       _navigateToGiftcardDealList();
-      return;
-    }
-
-    if (_isPointStayDestination(destination) ||
-        _isPointStayDestination(linkValue)) {
-      debugPrint('실제 딥링크 클릭 감지 - 포인트 숙박으로 이동');
-      _navigateToPointStay();
-      return;
-    }
-
-    final mockExamId =
-        data['examId']?.toString() ?? _mockExamIdFromLinkValue(linkValue);
-    if (_isMockExamDestination(destination) ||
-        _isMockExamDestination(linkValue) ||
-        mockExamId != null) {
-      debugPrint('실제 딥링크 클릭 감지 - 마일고사로 이동: $mockExamId');
-      _navigateToMockExamList();
       return;
     }
 
@@ -216,13 +166,6 @@ class BranchService {
     final value = linkValue.trim();
     if (value.isEmpty) return false;
 
-    final roomId = _chatRoomIdFromLinkValue(value);
-    if (roomId != null) {
-      _logInternalDeepLinkOpen('community_chat', entityId: roomId);
-      _navigateToChat(roomId, context: context);
-      return true;
-    }
-
     if (value.startsWith('branch:')) {
       final branchId = value.substring('branch:'.length).trim();
       if (branchId.isEmpty) return false;
@@ -244,19 +187,6 @@ class BranchService {
       return true;
     }
 
-    if (_isCardCatalogDestination(value)) {
-      _logInternalDeepLinkOpen('card_catalog');
-      _navigateToCards(context: context);
-      return true;
-    }
-
-    final cardId = _cardIdFromLinkValue(value);
-    if (cardId != null) {
-      _logInternalDeepLinkOpen('card', entityId: cardId);
-      _navigateToCard(cardId, context: context);
-      return true;
-    }
-
     final giftcardDealId = _giftcardDealIdFromLinkValue(value);
     if (giftcardDealId != null) {
       _logInternalDeepLinkOpen('giftcard_deal', entityId: giftcardDealId);
@@ -267,22 +197,6 @@ class BranchService {
     if (_isGiftcardDealDestination(value)) {
       _logInternalDeepLinkOpen('giftcard_deal_list');
       _navigateToGiftcardDealList(context: context);
-      return true;
-    }
-
-    if (_isPointStayDestination(value)) {
-      _logInternalDeepLinkOpen('point_stay');
-      _navigateToPointStay(context: context);
-      return true;
-    }
-
-    if (_isMockExamDestination(value) ||
-        _mockExamIdFromLinkValue(value) != null) {
-      _logInternalDeepLinkOpen(
-        'mock_exam',
-        entityId: _mockExamIdFromLinkValue(value),
-      );
-      _navigateToMockExamList(context: context);
       return true;
     }
 
@@ -332,29 +246,6 @@ class BranchService {
     });
   }
 
-  bool _isChatDestination(String? value) {
-    if (value == null) return false;
-    final normalized =
-        value.trim().toLowerCase().replaceAll('_', '-').replaceAll(' ', '-');
-    return normalized == 'chat' ||
-        normalized == 'community-chat' ||
-        normalized == 'community/chat' ||
-        normalized == '/community/chat';
-  }
-
-  bool _isCardCatalogDestination(String? value) {
-    if (value == null) return false;
-    final normalized =
-        value.trim().toLowerCase().replaceAll('_', '-').replaceAll(' ', '-');
-    return normalized == 'cards' ||
-        normalized == 'card-list' ||
-        normalized == 'card-catalog' ||
-        normalized == 'card/catalog' ||
-        normalized == '/card' ||
-        normalized == '/cards' ||
-        normalized == '/card/catalog';
-  }
-
   bool _isGiftcardDealDestination(String? value) {
     if (value == null) return false;
     final normalized =
@@ -378,31 +269,6 @@ class BranchService {
         normalized == '/giftcard/calculator' ||
         normalized == '/giftcard/settlement' ||
         normalized == 'giftcard-settlement';
-  }
-
-  bool _isPointStayDestination(String? value) {
-    if (value == null) return false;
-    final normalized =
-        value.trim().toLowerCase().replaceAll('_', '-').replaceAll(' ', '-');
-    return normalized == 'feature:point-stay' ||
-        normalized == 'point-stay' ||
-        normalized == 'pointstay' ||
-        normalized == 'hotel-point-stay' ||
-        normalized == 'hotel/point-stay' ||
-        normalized == '/point-stay' ||
-        normalized == '/hotel/point-stay';
-  }
-
-  bool _isMockExamDestination(String? value) {
-    if (value == null) return false;
-    final normalized =
-        value.trim().toLowerCase().replaceAll('_', '-').replaceAll(' ', '-');
-    return normalized == 'mock-exam' ||
-        normalized == 'mockexam' ||
-        normalized == 'mile-exam' ||
-        normalized == 'milecatch-exam' ||
-        normalized == 'mock/exam' ||
-        normalized == '/mock-exam';
   }
 
   bool _isCommunityDestination(String? value) {
@@ -509,19 +375,6 @@ class BranchService {
     return null;
   }
 
-  String? _mockExamIdFromLinkValue(String? value) {
-    if (value == null) return null;
-    final trimmed = value.trim();
-    const prefixes = ['mock-exam:', 'mock_exam:', 'mile-exam:'];
-    for (final prefix in prefixes) {
-      if (trimmed.toLowerCase().startsWith(prefix)) {
-        final id = trimmed.substring(prefix.length).trim();
-        return id.isEmpty ? null : id;
-      }
-    }
-    return null;
-  }
-
   String? _giftcardRateIdFromLinkValue(String? value) {
     if (value == null) return null;
     final trimmed = value.trim();
@@ -560,92 +413,6 @@ class BranchService {
     return null;
   }
 
-  String? _cardIdFromLinkValue(String? value) {
-    if (value == null) return null;
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) return null;
-    final normalized = trimmed.toLowerCase().replaceAll('_', '-');
-
-    const prefixes = [
-      'card:',
-      'card-detail:',
-      'cards:',
-      'card/detail:',
-      '/card/detail/',
-      '/cards/',
-    ];
-    for (final prefix in prefixes) {
-      if (normalized.startsWith(prefix)) {
-        final cardId = trimmed.substring(prefix.length).trim();
-        return cardId.isEmpty ? null : cardId;
-      }
-    }
-
-    final uri = Uri.tryParse(trimmed);
-    if (uri == null) return null;
-    final host = uri.host.toLowerCase();
-    final path = uri.path;
-    if (host == 'card' || host == 'cards') {
-      final cardId = uri.queryParameters['cardId'] ??
-          uri.queryParameters['id'] ??
-          (path.length > 1 ? path.substring(1) : null);
-      return cardId?.trim().isNotEmpty == true ? cardId!.trim() : null;
-    }
-    if (path.toLowerCase() == '/card/detail' ||
-        path.toLowerCase() == '/cards/detail') {
-      final cardId = uri.queryParameters['cardId'] ?? uri.queryParameters['id'];
-      return cardId?.trim().isNotEmpty == true ? cardId!.trim() : null;
-    }
-    return null;
-  }
-
-  String? _chatRoomIdFromLinkValue(String? value) {
-    if (value == null) return null;
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) return null;
-    final normalized = trimmed.toLowerCase().replaceAll('_', '-');
-
-    if (normalized == 'chat' ||
-        normalized == 'community-chat' ||
-        normalized == 'community/chat' ||
-        normalized == '/community/chat') {
-      return 'global';
-    }
-
-    const prefixes = [
-      'chat:',
-      'community-chat:',
-      'community/chat:',
-      '/community/chat/',
-    ];
-    for (final prefix in prefixes) {
-      if (normalized.startsWith(prefix)) {
-        final roomId = trimmed.substring(prefix.length).trim();
-        return roomId.isEmpty ? 'global' : roomId;
-      }
-    }
-
-    final uri = Uri.tryParse(trimmed);
-    if (uri == null) return null;
-    if (uri.host.toLowerCase() == 'chat') {
-      return uri.queryParameters['roomId']?.trim().isNotEmpty == true
-          ? uri.queryParameters['roomId']!.trim()
-          : 'global';
-    }
-    if (uri.host.toLowerCase() == 'community' &&
-        uri.path.toLowerCase() == '/chat') {
-      return uri.queryParameters['roomId']?.trim().isNotEmpty == true
-          ? uri.queryParameters['roomId']!.trim()
-          : 'global';
-    }
-    if (uri.path.toLowerCase() == '/community/chat') {
-      return uri.queryParameters['roomId']?.trim().isNotEmpty == true
-          ? uri.queryParameters['roomId']!.trim()
-          : 'global';
-    }
-    return null;
-  }
-
   /// 게시글로 이동
   void _navigateToPost(String postId, String dateString, String boardId,
       String boardName, String? scrollToCommentId) {
@@ -664,22 +431,6 @@ class BranchService {
     }
   }
 
-  void _navigateToChat(
-    String roomId, {
-    BuildContext? context,
-  }) {
-    final screen = CommunityChatScreen(roomId: roomId);
-    if (context != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => screen),
-      );
-      return;
-    }
-    navigatorKey.currentState?.push(
-      MaterialPageRoute(builder: (_) => screen),
-    );
-  }
-
   void _navigateToBranch(
     String branchId, {
     BuildContext? context,
@@ -694,28 +445,6 @@ class BranchService {
     navigatorKey.currentState?.push(
       MaterialPageRoute(builder: (_) => screen),
     );
-  }
-
-  void _navigateToCards({
-    BuildContext? context,
-  }) {
-    if (context != null) {
-      Navigator.of(context).pushNamed('/cards');
-      return;
-    }
-    navigatorKey.currentState?.pushNamed('/cards');
-  }
-
-  void _navigateToCard(
-    String cardId, {
-    BuildContext? context,
-  }) {
-    final arguments = {'cardId': cardId};
-    if (context != null) {
-      Navigator.of(context).pushNamed('/card/detail', arguments: arguments);
-      return;
-    }
-    navigatorKey.currentState?.pushNamed('/card/detail', arguments: arguments);
   }
 
   void _navigateToGiftcardRate(
@@ -801,36 +530,6 @@ class BranchService {
     );
   }
 
-  void _navigateToPointStay({
-    BuildContext? context,
-  }) {
-    const screen = PointStayScreen();
-    if (context != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => screen),
-      );
-      return;
-    }
-    navigatorKey.currentState?.push(
-      MaterialPageRoute(builder: (_) => screen),
-    );
-  }
-
-  void _navigateToMockExamList({
-    BuildContext? context,
-  }) {
-    const screen = MockExamListScreen();
-    if (context != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => screen),
-      );
-      return;
-    }
-    navigatorKey.currentState?.push(
-      MaterialPageRoute(builder: (_) => screen),
-    );
-  }
-
   String _communityBoardNameFor(String boardId, String? providedName) {
     final trimmedName = providedName?.trim();
     if (trimmedName != null && trimmedName.isNotEmpty) return trimmedName;
@@ -838,16 +537,16 @@ class BranchService {
     const names = {
       'all': '전체글',
       'free': '자유게시판',
-      'deal': '적립/카드 혜택',
+      'deal': '커뮤니티',
       'milecatch_guide': '마일캐치 사용법',
-      'hotdeal': '핫딜',
-      'hot_deal': '핫딜',
+      'hotdeal': '커뮤니티',
+      'hot_deal': '커뮤니티',
       'question': '마일리지',
       'seats': '오늘의 좌석',
       'news': '오늘의 뉴스',
-      'aeroroute_news': 'AeroRoutes',
-      'secretflying_news': 'SecretFlying',
-      'workingholiday_news': '워킹홀리데이',
+      'aeroroute_news': '커뮤니티',
+      'secretflying_news': '커뮤니티',
+      'workingholiday_news': '커뮤니티',
       'suggestion': '건의사항',
       'notice': '운영 공지사항',
     };
@@ -863,7 +562,7 @@ class BranchService {
     final normalizedBoardId = trimmedBoardId.isEmpty
         ? 'all'
         : trimmedBoardId == 'hot_deal'
-            ? 'hotdeal'
+            ? 'free'
             : trimmedBoardId;
     final screen = CommunityScreen(
       initialBoardId: normalizedBoardId,
@@ -946,88 +645,8 @@ class BranchService {
   }
 
   /// 카드 상세 공유 링크 생성
-  Future<String?> createCardShareLink({
-    required String cardId,
-    String? title,
-    String? description,
-    String? imageUrl,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'card_$cardId',
-        title: title ?? '마일캐치 카드',
-        contentDescription: description ?? '마일캐치 카드 정보를 확인해보세요!',
-        imageUrl: imageUrl ?? '',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('cardId', cardId)
-          ..addCustomMetadata('destination', 'card')
-          ..addCustomMetadata('screen', 'card_detail')
-          ..addCustomMetadata('path', '/card/detail')
-          ..addCustomMetadata('linkValue', 'card:$cardId'),
-      );
-
-      final lp = BranchLinkProperties(
-        channel: 'card',
-        feature: 'sharing',
-        campaign: 'card_share',
-      );
-
-      final response = await FlutterBranchSdk.getShortUrl(
-        buo: buo,
-        linkProperties: lp,
-      );
-
-      if (response.success) {
-        debugPrint('Branch 카드 링크 생성 성공: ${response.result}');
-        return response.result;
-      }
-      debugPrint('Branch 카드 링크 생성 실패: ${response.errorMessage}');
-      return null;
-    } catch (e) {
-      debugPrint('Branch 카드 링크 생성 오류: $e');
-      return null;
-    }
-  }
 
   /// 카드 목록 딥링크 생성
-  Future<String?> createCardCatalogLink({
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'cards',
-        title: title ?? '마일캐치 카드',
-        contentDescription: description ?? '마일캐치 카드 혜택 DB를 확인해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('destination', 'cards')
-          ..addCustomMetadata('screen', 'card_catalog')
-          ..addCustomMetadata('path', '/cards')
-          ..addCustomMetadata('linkValue', 'cards'),
-      );
-
-      final lp = BranchLinkProperties(
-        channel: 'card',
-        feature: 'deeplink',
-        campaign: 'card_catalog',
-      );
-
-      final response = await FlutterBranchSdk.getShortUrl(
-        buo: buo,
-        linkProperties: lp,
-      );
-
-      if (response.success) {
-        debugPrint('Branch 카드 목록 링크 생성 성공: ${response.result}');
-        return response.result;
-      }
-      debugPrint('Branch 카드 목록 링크 생성 실패: ${response.errorMessage}');
-      return null;
-    } catch (e) {
-      debugPrint('Branch 카드 목록 링크 생성 오류: $e');
-      return null;
-    }
-  }
 
   /// 상품권 특가 공유 링크 생성
   Future<String?> createGiftcardDealShareLink({
@@ -1068,104 +687,6 @@ class BranchService {
       return null;
     } catch (e) {
       debugPrint('Branch 상품권 특가 링크 생성 오류: $e');
-      return null;
-    }
-  }
-
-  /// 채팅방 딥링크 생성
-  Future<String?> createChatLink({
-    String roomId = 'global',
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'chat_$roomId',
-        title: title ?? '마일캐치 채팅',
-        contentDescription: description ?? '마일캐치 실시간 채팅에서 정보를 확인해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('destination', 'chat')
-          ..addCustomMetadata('screen', 'chat')
-          ..addCustomMetadata('linkValue', 'chat:$roomId')
-          ..addCustomMetadata('roomId', roomId),
-      );
-
-      final lp = BranchLinkProperties(
-        channel: 'guide',
-        feature: 'deeplink',
-        campaign: 'community_chat',
-      );
-
-      final response = await FlutterBranchSdk.getShortUrl(
-        buo: buo,
-        linkProperties: lp,
-      );
-
-      if (response.success) {
-        debugPrint('Branch 채팅 링크 생성 성공: ${response.result}');
-        return response.result;
-      } else {
-        debugPrint('Branch 채팅 링크 생성 실패: ${response.errorMessage}');
-        return null;
-      }
-    } catch (e) {
-      debugPrint('Branch 채팅 링크 생성 오류: $e');
-      return null;
-    }
-  }
-
-  /// 마일고사 결과 공유 링크 생성
-  Future<String?> createMockExamShareLink({
-    required String examId,
-    required String attemptId,
-    required int roundNo,
-    required int score,
-    String? referrerUid,
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final campaign = 'mock_exam_round_$roundNo';
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'mock_exam_${examId}_$attemptId',
-        title: title ?? '마일캐치 마일고사',
-        contentDescription: description ?? '마일캐치 마일고사에서 내 점수를 확인해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('destination', 'mock-exam')
-          ..addCustomMetadata('screen', 'mock_exam_list')
-          ..addCustomMetadata('path', '/mock-exam')
-          ..addCustomMetadata('linkValue', 'mock-exam:$examId')
-          ..addCustomMetadata('examId', examId)
-          ..addCustomMetadata('attemptId', attemptId)
-          ..addCustomMetadata('roundNo', roundNo)
-          ..addCustomMetadata('sharedScore', score)
-          ..addCustomMetadata('campaign', campaign),
-      );
-
-      if (referrerUid != null && referrerUid.trim().isNotEmpty) {
-        buo.contentMetadata
-            ?.addCustomMetadata('referrerUid', referrerUid.trim());
-      }
-
-      final lp = BranchLinkProperties(
-        channel: 'mock_exam',
-        feature: 'sharing',
-        campaign: campaign,
-      );
-
-      final response = await FlutterBranchSdk.getShortUrl(
-        buo: buo,
-        linkProperties: lp,
-      );
-
-      if (response.success) {
-        debugPrint('Branch 마일고사 링크 생성 성공: ${response.result}');
-        return response.result;
-      }
-      debugPrint('Branch 마일고사 링크 생성 실패: ${response.errorMessage}');
-      return null;
-    } catch (e) {
-      debugPrint('Branch 마일고사 링크 생성 오류: $e');
       return null;
     }
   }

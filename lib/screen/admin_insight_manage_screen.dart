@@ -147,46 +147,29 @@ class AdminStatsDashboardScreen extends StatelessWidget {
         firestore.collection('reports').doc('posts').collection('posts'),
       ), // 2
       _safeCount(
-        firestore
-            .collection('reports')
-            .doc('comments')
-            .collection('comments'),
+        firestore.collection('reports').doc('comments').collection('comments'),
       ), // 3
-      _safeCount(
-        firestore
-            .collection('reports')
-            .doc('chat_messages')
-            .collection('messages'),
-      ), // 4
       _safeCount(firestore.collection('contests')), // 5
-      _safeCount(
-        firestore
-            .collection('cards')
-            .doc('catalog')
-            .collection('cardProducts'),
-      ), // 6
       _safeCount(posts.where('isDeleted', isEqualTo: false)), // 7 노출 글
       _safeCount(posts.where('isDeleted', isEqualTo: true)), // 8 삭제 글
       _safeCount(posts.where('isHidden', isEqualTo: true)), // 9 숨김 글
       _safeCount(posts.where('boardId', isEqualTo: 'notice')), // 10 공지
     ]);
 
-    final visiblePosts = results[7];
-    final deletedPosts = results[8];
+    final visiblePosts = results[5];
+    final deletedPosts = results[6];
 
     return <String, int>{
       'users': results[0],
       'bannedUsers': results[1],
       'posts': visiblePosts + deletedPosts,
       'visiblePosts': visiblePosts,
-      'hiddenPosts': results[9],
+      'hiddenPosts': results[7],
       'deletedPosts': deletedPosts,
       'postReports': results[2],
       'commentReports': results[3],
-      'chatReports': results[4],
-      'contests': results[5],
-      'cards': results[6],
-      'notices': results[10],
+      'contests': results[4],
+      'notices': results[8],
     };
   }
 
@@ -271,20 +254,9 @@ class AdminStatsDashboardScreen extends StatelessWidget {
                     color: const Color(0xFFE38A1B),
                   ),
                   _StatCard(
-                    title: '채팅 신고',
-                    value: data['chatReports'] ?? 0,
-                    icon: Icons.chat_bubble_outline,
-                    color: const Color(0xFFE38A1B),
-                  ),
-                  _StatCard(
                     title: '콘테스트',
                     value: data['contests'] ?? 0,
                     icon: Icons.emoji_events_outlined,
-                  ),
-                  _StatCard(
-                    title: '카드 DB',
-                    value: data['cards'] ?? 0,
-                    icon: Icons.credit_card_outlined,
                   ),
                 ],
               ),
@@ -347,13 +319,6 @@ class _AdminPeriodStatsScreenState extends State<AdminPeriodStatsScreen> {
           .where('reportedAt', isGreaterThanOrEqualTo: fromTs)
           .count()
           .get(),
-      firestore
-          .collection('reports')
-          .doc('chat_messages')
-          .collection('messages')
-          .where('reportedAt', isGreaterThanOrEqualTo: fromTs)
-          .count()
-          .get(),
     ]);
 
     final counts = await countFuture;
@@ -395,7 +360,6 @@ class _AdminPeriodStatsScreenState extends State<AdminPeriodStatsScreen> {
       users: counts[0].count ?? 0,
       postReports: counts[1].count ?? 0,
       commentReports: counts[2].count ?? 0,
-      chatReports: counts[3].count ?? 0,
       boards: boards.take(5).toList(growable: false),
     );
   }
@@ -446,12 +410,6 @@ class _AdminPeriodStatsScreenState extends State<AdminPeriodStatsScreen> {
                         title: '댓글 신고',
                         value: data.commentReports,
                         icon: Icons.mode_comment_outlined,
-                        color: const Color(0xFFE38A1B),
-                      ),
-                      _StatCard(
-                        title: '채팅 신고',
-                        value: data.chatReports,
-                        icon: Icons.chat_bubble_outline,
                         color: const Color(0xFFE38A1B),
                       ),
                     ],
@@ -1363,7 +1321,6 @@ class _PeriodStats {
     required this.users,
     required this.postReports,
     required this.commentReports,
-    required this.chatReports,
     required this.boards,
   });
 
@@ -1371,7 +1328,6 @@ class _PeriodStats {
   final int users;
   final int postReports;
   final int commentReports;
-  final int chatReports;
   final List<_BoardStat> boards;
 }
 
@@ -1558,7 +1514,7 @@ String _boardName(Map<String, dynamic> data) {
 
 const Map<String, String> _boardNameById = {
   'question': '마일리지',
-  'deal': '적립/카드 혜택',
+  'deal': '커뮤니티',
   'seat_share': '좌석 공유',
   'review': '항공 리뷰',
   'free': '자유게시판',

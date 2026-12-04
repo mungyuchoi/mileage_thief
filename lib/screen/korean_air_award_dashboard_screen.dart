@@ -105,7 +105,7 @@ class _KoreanAirAwardDashboardScreenState
   void initState() {
     super.initState();
     _loadSavedRouteOrder();
-    _loadDashboard();
+    _loadDashboard(forceRefresh: false);
   }
 
   Future<void> _loadSavedRouteOrder() async {
@@ -129,7 +129,7 @@ class _KoreanAirAwardDashboardScreenState
     });
   }
 
-  Future<void> _loadDashboard() async {
+  Future<void> _loadDashboard({bool forceRefresh = true}) async {
     final selectedAirport = _selectedRoute?.config.arrivalAirport;
     if (_data == null) {
       setState(() {
@@ -139,7 +139,7 @@ class _KoreanAirAwardDashboardScreenState
     }
 
     try {
-      final rawData = await _service.fetchDashboard();
+      final rawData = await _service.fetchDashboard(forceRefresh: forceRefresh);
       if (!mounted) return;
 
       final data = _applyRouteOrder(rawData);

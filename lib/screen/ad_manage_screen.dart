@@ -13,7 +13,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 ///  - title: String
 ///  - imageUrl: String
 ///  - linkType: 'web' | 'deeplink'
-///  - linkValue: String (web URL 또는 딥링크 문자열, 예: chat, chat:global)
+///  - linkValue: String (web URL 또는 딥링크 문자열, 예: branch:jungang)
 ///  - isActive: bool
 ///  - startAt: Timestamp
 ///  - endAt: Timestamp
@@ -569,7 +569,7 @@ class _AdManageScreenState extends State<AdManageScreen> {
                       decoration: InputDecoration(
                         labelText: linkType == 'web'
                             ? '웹 URL (https://...)'
-                            : '딥링크 값 (예: chat, chat:global, branch:jungang)',
+                            : '딥링크 값 (예: branch:jungang, calculator:giftcard)',
                         labelStyle: const TextStyle(color: Colors.black54),
                         border: const OutlineInputBorder(),
                       ),
