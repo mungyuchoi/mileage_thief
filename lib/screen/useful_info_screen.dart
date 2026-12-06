@@ -597,6 +597,26 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
               ),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Material(
+              color: const Color(0xFFF5F1EC),
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: const Icon(Icons.menu_book_rounded,
+                    color: Color(0xFF74512D)),
+                title: const Text('오픈채팅 꿀팁·강의',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _trackQuickAction(
+                  action: 'openchat_tips',
+                  targetScreen: 'openchat_tips_web',
+                  open: _openOpenchatTips,
+                ),
+              ),
+            ),
+          ),
           _PostSection(
             title: '베스트 게시글',
             icon: Icons.local_fire_department_outlined,
@@ -781,6 +801,27 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
       },
     ));
     open();
+  }
+
+  Future<void> _openOpenchatTips() async {
+    final uri = Uri.https('milecatch.com', '/tips', {
+      'utm_source': 'milecatch_app',
+    });
+    for (final mode in [
+      LaunchMode.inAppBrowserView,
+      LaunchMode.externalApplication,
+    ]) {
+      try {
+        if (await launchUrl(uri, mode: mode)) return;
+      } on Exception {
+        // 일부 기기에서는 브라우저를 시작할 수 없을 때 예외가 발생합니다.
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('꿀팁·강의를 열 수 없습니다. 브라우저를 확인해 주세요.')),
+      );
+    }
   }
 
   void _handleAdTap(Map<String, dynamic> ad) {
