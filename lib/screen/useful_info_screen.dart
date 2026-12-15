@@ -621,14 +621,13 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
           _QuickActionsSection(
             actions: [
               _QuickAction(
-                icon: Icons.quiz_outlined,
-                assetIcon: _examQuickActionIconAsset,
-                title: '마일고사',
-                subtitle: '랭킹 도전',
+                icon: Icons.video_camera_back_outlined,
+                title: '여행영상',
+                subtitle: '구글 포토 앨범으로 만들기',
                 onTap: () => _trackQuickAction(
-                  action: 'mock_exam',
-                  targetScreen: 'mock_exam_list',
-                  open: _openMockExam,
+                  action: 'travel_reel',
+                  targetScreen: 'travel_reel_creator',
+                  open: _openTravelReel,
                 ),
               ),
               _QuickAction(
@@ -640,6 +639,17 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
                   action: 'korean_air_award_dashboard',
                   targetScreen: 'korean_air_award_dashboard',
                   open: () => _push(const KoreanAirAwardDashboardScreen()),
+                ),
+              ),
+              _QuickAction(
+                icon: Icons.quiz_outlined,
+                assetIcon: _examQuickActionIconAsset,
+                title: '마일고사',
+                subtitle: '랭킹 도전',
+                onTap: () => _trackQuickAction(
+                  action: 'mock_exam',
+                  targetScreen: 'mock_exam_list',
+                  open: _openMockExam,
                 ),
               ),
               _QuickAction(
@@ -1163,6 +1173,19 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
           dateString: _gradeGuidePostDateString,
         ),
       ),
+    );
+  }
+
+  Future<void> _openTravelReel() async {
+    final uri = Uri.https('milecatch.com', '/travel', {'reel': 'new'});
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // The device may not have a browser that handles HTTPS links.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('여행 영상 페이지를 열 수 없어요. 브라우저를 확인해 주세요.')),
     );
   }
 
@@ -3628,6 +3651,7 @@ class _QuickActionsSection extends StatelessWidget {
       child: SizedBox(
         height: 82,
         child: ListView.separated(
+          key: const PageStorageKey<String>('guide-quick-actions-reel'),
           scrollDirection: Axis.horizontal,
           itemCount: actions.length,
           separatorBuilder: (_, __) => const SizedBox(width: 8),
