@@ -27,6 +27,7 @@ import '../services/giftcard_deal_service.dart';
 import '../services/radar_service.dart';
 import '../utils/community_access_level.dart';
 import 'cancellation_notification_screen.dart';
+import 'travel_reel_screen.dart';
 import 'card_catalog_screen.dart';
 import 'card_hub_screen.dart';
 import 'community_chat_screen.dart';
@@ -1176,17 +1177,14 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
     );
   }
 
-  Future<void> _openTravelReel() async {
-    final uri = Uri.https('milecatch.com', '/travel', {'reel': 'new'});
-    try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-    } catch (_) {
-      // The device may not have a browser that handles HTTPS links.
+  void _openTravelReel() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) {
+      Fluttertoast.showToast(msg: '여행 영상을 만들려면 로그인해 주세요.');
+      _openProfileTabForLogin();
+      return;
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('여행 영상 페이지를 열 수 없어요. 브라우저를 확인해 주세요.')),
-    );
+    _push(TravelReelScreen(uid: user.uid));
   }
 
   void _trackQuickAction({
