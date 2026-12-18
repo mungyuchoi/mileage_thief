@@ -9,7 +9,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'services/notification_service.dart';
 import 'services/notification_preference_service.dart';
-import 'services/branch_service.dart';
 import 'services/share_intent_service.dart';
 import 'services/analytics_service.dart';
 import 'services/auth_session_monitor.dart';
@@ -260,11 +259,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         });
       } catch (e) {
         debugPrint('NotificationService init error: $e');
-      }
-      try {
-        await BranchService().initialize();
-      } catch (e) {
-        debugPrint('BranchService init error: $e');
       }
     });
   }

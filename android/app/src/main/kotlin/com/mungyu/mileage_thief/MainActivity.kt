@@ -12,11 +12,27 @@ import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     private val shareChannelName = "milecatch/share_intent"
+    private var travelVideo: TravelVideoChannel? = null
+    private var appLinks: MethodChannel? = null
+    private var pendingLink: String? = null
+    private var linksReady = false
     private var shareChannel: MethodChannel? = null
     private var pendingSharedContent: Map<String, Any?>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        travelVideo = TravelVideoChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        linksReady = false
+        pendingLink = appLink(intent)
+        appLinks = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "milecatch/app_links")
+        appLinks?.setMethodCallHandler { call, result ->
+            if (call.method == "getInitialLink") {
+                linksReady = true
+                val initial = pendingLink
+                pendingLink = null
+                result.success(initial)
+            } else result.notImplemented()
+        }
 
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName)
         pendingSharedContent = extractSharedContent(intent)
@@ -33,9 +49,34 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun appLink(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_VIEW ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        val uri = intent.data ?: return null
+        if (uri.userInfo != null || uri.port != -1) return null
+        if (uri.scheme == "milecatchoauth" && uri.host == "trip") return uri.toString()
+        if (!(uri.scheme == "https" && uri.host == "milecatch.com" ||
+              uri.scheme == "milecatch" && uri.host == "open")) return null
+        if (uri.pathSegments.firstOrNull() !in setOf("posts", "trips", "s")) return null
+        return uri.toString()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (travelVideo?.onPermissionResult(requestCode, grantResults) == true) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    override fun onDestroy() {
+        travelVideo?.dispose()
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        appLink(intent)?.let {
+            if (linksReady) appLinks?.invokeMethod("openLink", it) else pendingLink = it
+        }
 
         val sharedContent = extractSharedContent(intent) ?: return
         pendingSharedContent = sharedContent

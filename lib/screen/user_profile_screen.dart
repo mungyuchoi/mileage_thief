@@ -1,3 +1,5 @@
+import '../travel/trip_screens.dart';
+import '../travel/trip_service.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -25,6 +27,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
   bool isFollowing = false;
   bool isLoading = true;
   TabController? _tabController;
+  late final bool _showTrips = TripFeatures.public;
   List<DocumentSnapshot> _userPosts = [];
   List<DocumentSnapshot> _userComments = [];
   bool _isPostsLoading = false;
@@ -33,7 +36,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: _showTrips ? 3 : 2, vsync: this);
     _loadUserProfile();
     _loadCurrentUserProfile(); // 현재 로그인한 사용자 프로필 로드 추가
     _loadUserPosts();
@@ -882,8 +885,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                       unselectedLabelColor: Colors.grey[600],
                       indicatorColor: const Color(0xFF74512D),
                       indicatorWeight: 2,
-                      tabs: const [
-                        Tab(child: Text('게시글', style: TextStyle(fontSize: 15))),
+                      tabs: [
+                        if (_showTrips) const Tab(text: '여행기록'),
+                        const Tab(child: Text('게시글', style: TextStyle(fontSize: 15))),
                         Tab(child: Text('댓글', style: TextStyle(fontSize: 15))),
                       ],
                     ),
@@ -894,6 +898,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                     child: TabBarView(
                       controller: _tabController!,
                       children: [
+                        if (_showTrips) PublicTripList(author: widget.userUid),
                         _buildPostsList(),
                         _buildCommentsList(),
                       ],

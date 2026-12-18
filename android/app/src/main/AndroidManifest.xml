@@ -20,6 +20,7 @@
     <!-- allowBackup=false: 구글 자동백업이 Firebase Auth 세션 파일(만료된
          refresh token 포함)을 재설치/기기이전 시 복원하면, 앱 시작 후 토큰
          갱신 실패로 자동 로그아웃되는 문제가 있어 백업에서 제외한다. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <application
         android:name="${applicationName}"
         android:allowBackup="false"
@@ -51,12 +52,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             
-            <!-- Branch.io 딥링크 설정 -->
+            <!-- Keep login, video creation, and other website pages in the browser. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="milecatch.app.link" />
+                <data android:scheme="https" android:host="milecatch.com" />
+                <data android:pathPrefix="/posts/" />
+                <data android:pathPrefix="/trips/" />
+                <data android:pathPrefix="/s/" />
             </intent-filter>
             
             <!-- Custom URI Scheme -->
@@ -64,7 +68,13 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="milecatch" />
+                <data android:scheme="milecatch" android:host="open" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="milecatchoauth" android:host="trip" />
             </intent-filter>
 
             <!-- KakaoTalk/Android share target: text and images -->
@@ -106,13 +116,8 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        
-        
-        <!-- Branch.io 설정 (application 레벨에 위치해야 함) -->
-        <meta-data android:name="io.branch.sdk.BranchKey" android:value="key_live_gFtkAHtvCb21GOaphUeWfnjlCsgquMU8" />
-        <meta-data android:name="io.branch.sdk.BranchKey.test" android:value="key_test_your_test_key_here" />
-        <meta-data android:name="io.branch.sdk.TestMode" android:value="false" />
-        
+
+
         <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
             android:exported="true">
         </receiver>

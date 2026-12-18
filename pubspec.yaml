@@ -48,7 +48,6 @@ dependencies:
   flutter_svg: ^2.2.0
   video_player: ^2.8.6
   video_thumbnail: ^0.5.3
-  flutter_branch_sdk: ^8.5.0
   font_awesome_flutter: ^10.7.0
   permission_handler: ^12.0.1
   flutter_image_compress: ^2.4.0
@@ -64,6 +63,8 @@ dependencies:
   fl_chart: 1.1.1
 
 dev_dependencies:
+  firebase_auth_platform_interface: 7.7.2
+  firebase_core_platform_interface: 6.0.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
@@ -73,6 +74,7 @@ flutter:
   uses-material-design: true
   assets:
     - asset/img/
+    - asset/travel/
     - asset/img/google_login/
     - asset/img/apple_login/
     - asset/img/naver_login/

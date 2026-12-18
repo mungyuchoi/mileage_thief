@@ -1,0 +1,19 @@
+// Merge into the production /b/{bucket}/o rules. Never deploy this fragment alone.
+match /tripPhotos/{uid}/{tripId}/{photoId}/{variant} {
+  // Reads go through tripMedia, which verifies current owner/publication access.
+  allow read: if false;
+  allow create, update: if request.auth != null && request.auth.uid == uid
+    && tripId.matches('[a-zA-Z0-9_-]{1,100}')
+    && photoId.matches('[a-zA-Z0-9_-]{1,100}')
+    && request.resource.size > 0
+    && ((request.resource.contentType == 'image/jpeg'
+      && ((variant == 'full.jpg' && request.resource.size <= 2000000)
+        || (variant == 'thumb.jpg' && request.resource.size <= 80000)))
+      || (variant == 'clip.mp4' && request.resource.contentType == 'video/mp4'
+        && request.resource.size <= 25000000));
+  allow delete: if request.auth != null && request.auth.uid == uid;
+}
+
+match /tripMedia/{rest=**} {
+  allow read, write: if false; // Only Admin SDK and the authenticated media gateway.
+}

@@ -1,161 +1,103 @@
-import 'package:flutter_branch_sdk/flutter_branch_sdk.dart';
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+
 import '../main.dart';
 import '../screen/branch/branch_detail_screen.dart';
-import '../screen/community_screen.dart';
 import '../screen/community_detail_screen.dart';
+import '../screen/community_screen.dart';
 import '../screen/contest_detail_screen.dart';
 import '../screen/giftcard_deals_screen.dart';
 import '../screen/giftcard_rates_screen.dart';
 import '../screen/giftcard_settlement_screen.dart';
+import '../screen/login_screen.dart';
+import '../travel/trip_links.dart';
+
 import 'analytics_service.dart';
+import 'app_link_channel.dart';
+import 'milecatch_link.dart';
 
-class BranchService {
-  static final BranchService _instance = BranchService._internal();
-  factory BranchService() => _instance;
-  BranchService._internal();
+class AppLinkService {
+  AppLinkService._();
+  static final instance = AppLinkService._();
+  late final _channel = AppLinkChannel(_open);
 
-  /// Branch SDK 초기화
-  Future<void> initialize() async {
-    try {
-      await FlutterBranchSdk.init(
-        enableLogging: true,
-      );
+  Future<void> initialize() => _channel.initialize();
 
-      debugPrint('Branch SDK 초기화 완료');
-
-      // 딥링크 리스너 설정
-      _setupDeepLinkListener();
-
-      // 초기 딥링크 처리 (앱이 종료된 상태에서 딥링크로 실행된 경우)
-      _handleInitialDeepLink();
-    } catch (e) {
-      debugPrint('Branch SDK 초기화 오류: $e');
+  // Resolve legacy web links only. Current shares always carry the date.
+  Future<String?> _resolvePostDate(MilecatchLink link) async {
+    if (link.date != null) return link.date;
+    final snapshot = await FirebaseFirestore.instance
+        .collectionGroup('posts')
+        .where('isDeleted', isEqualTo: false)
+        .where('postId', isEqualTo: link.id)
+        .limit(2)
+        .get();
+    if (snapshot.docs.length != 1) return null;
+    final post = snapshot.docs.single;
+    final day = post.reference.parent.parent;
+    if (post.id != link.id ||
+        day == null ||
+        day.parent.path != 'posts' ||
+        !MilecatchLink.validDate(day.id)) {
+      return null;
     }
+    return day.id;
   }
 
-  /// 딥링크 리스너 설정
-  void _setupDeepLinkListener() {
-    FlutterBranchSdk.listSession().listen((data) {
-      debugPrint('Branch 딥링크 수신: $data');
-      _handleDeepLinkData(data);
-    }, onError: (error) {
-      debugPrint('Branch 딥링크 오류: $error');
-    });
-  }
+  Future<void> _open(MilecatchLink link) async {
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    final destination = link.destination;
+    unawaited(AnalyticsService.instance.logAction('deep_link_open', params: {
+      'source': 'milecatch',
+      'destination': destination.name,
+      if (link.id != null) 'entity_id': link.id,
+      if (destination == LinkDestination.post) 'post_id': link.id,
+      if (link.boardId != null) 'board_id': link.boardId,
+      if (destination == LinkDestination.giftcardDeal) 'deal_id': link.id,
+    }));
 
-  /// 초기 딥링크 처리
-  Future<void> _handleInitialDeepLink() async {
     try {
-      final data = await FlutterBranchSdk.getFirstReferringParams();
-      if (data.isNotEmpty) {
-        debugPrint('초기 딥링크 데이터: $data');
-
-        // getFirstReferringParams는 앱 설치 후 첫 번째 링크를 계속 저장하므로
-        // 실제 새로운 클릭인지 확인 (최근 클릭만 처리)
-        final clickTimestamp = data['+click_timestamp'];
-        if (clickTimestamp != null) {
-          final clickTime =
-              DateTime.fromMillisecondsSinceEpoch(clickTimestamp * 1000);
-          final now = DateTime.now();
-          final difference = now.difference(clickTime);
-
-          // 30초 이내의 클릭만 처리 (앱이 딥링크로 실행된 경우)
-          if (difference.inSeconds <= 30) {
-            debugPrint('최근 딥링크 클릭 감지 (${difference.inSeconds}초 전) - 처리함');
-            _handleDeepLinkData(data);
-          } else {
-            debugPrint('오래된 딥링크 데이터 무시 (${difference.inMinutes}분 전)');
+      if (destination == LinkDestination.post) {
+        if (FirebaseAuth.instance.currentUser == null) {
+          final loggedIn = await navigator.push<bool>(MaterialPageRoute(
+            builder: (_) => const LoginScreen(returnToPreviousOnSuccess: true),
+          ));
+          if (loggedIn != true ||
+              !navigator.mounted ||
+              FirebaseAuth.instance.currentUser == null) {
+            return;
           }
-        } else {
-          debugPrint('클릭 타임스탬프 없음 - 무시');
         }
       }
-    } catch (e) {
-      debugPrint('초기 딥링크 처리 오류: $e');
-    }
-  }
 
-  /// 딥링크 데이터 처리
-  void _handleDeepLinkData(Map<dynamic, dynamic> data) {
-    // Branch 링크를 실제로 클릭했는지 확인
-    final clickedBranchLink = data['+clicked_branch_link'];
-
-    // 실제 딥링크 클릭이 아니면 처리하지 않음
-    if (clickedBranchLink != true) {
-      debugPrint('Branch 초기화 콜백 (딥링크 클릭 아님): $data');
-      return;
-    }
-
-    // 앱 내부 목적지 딥링크 처리
-    final destination = _firstStringValue(data, const [
-      'destination',
-      'screen',
-      'target',
-      'route',
-      'type',
-    ]);
-    final linkValue = _firstStringValue(data, const [
-      'linkValue',
-      'deeplink',
-      'deepLink',
-      'path',
-    ]);
-    _logBranchDeepLinkOpen(data, destination: destination);
-
-    // 콘테스트 딥링크 처리
-    final contestId = data['contestId']?.toString();
-    if (contestId != null) {
-      debugPrint('실제 딥링크 클릭 감지 - 콘테스트로 이동: $contestId');
-      _navigateToContest(contestId);
-      return;
-    }
-
-    final giftcardDealId = data['giftcardDealId']?.toString() ??
-        data['dealId']?.toString() ??
-        _giftcardDealIdFromLinkValue(linkValue);
-    if (giftcardDealId != null && giftcardDealId.trim().isNotEmpty) {
-      debugPrint('실제 딥링크 클릭 감지 - 상품권 특가로 이동: $giftcardDealId');
-      _navigateToGiftcardDeal(giftcardDealId.trim());
-      return;
-    }
-
-    if (_isGiftcardDealDestination(destination) ||
-        _isGiftcardDealDestination(linkValue)) {
-      debugPrint('실제 딥링크 클릭 감지 - 상품권 특가 목록으로 이동');
-      _navigateToGiftcardDealList();
-      return;
-    }
-
-    // 게시글 딥링크 처리
-    final postId = data['postId']?.toString();
-    final dateString = data['dateString']?.toString();
-    final rawBoardId = data['boardId']?.toString();
-    final boardId = rawBoardId ?? 'free';
-    final boardName = data['boardName']?.toString() ?? '자유게시판';
-    final scrollToCommentId = data['scrollToCommentId']?.toString();
-
-    if (postId != null && dateString != null) {
-      debugPrint('실제 딥링크 클릭 감지 - 게시글로 이동: $postId');
-      _navigateToPost(
-          postId, dateString, boardId, boardName, scrollToCommentId);
-      return;
-    }
-
-    final communityBoardId = _communityBoardIdFromLinkValue(linkValue) ??
-        (_isCommunityDestination(destination)
-            ? (rawBoardId?.trim().isNotEmpty == true
-                ? rawBoardId!.trim()
-                : 'all')
-            : null);
-    if (communityBoardId != null) {
-      debugPrint('실제 딥링크 클릭 감지 - 커뮤니티 보드로 이동: $communityBoardId');
-      _navigateToCommunityBoard(
-        communityBoardId,
-        boardName: data['boardName']?.toString(),
-      );
-    } else {
-      debugPrint('딥링크 데이터 부족: postId=$postId, dateString=$dateString');
+      switch (destination) {
+        case LinkDestination.app:
+          // Bringing the app to the foreground must not discard a draft.
+          return;
+        case LinkDestination.post:
+          final date = await _resolvePostDate(link);
+          if (date == null) {
+            Fluttertoast.showToast(msg: '게시글을 찾을 수 없습니다.');
+            return;
+          }
+          _navigateToPost(link.id!, date, link.boardId!,
+              _communityBoardNameFor(link.boardId!, null), link.commentId);
+        case LinkDestination.trips:
+          await TripLinks.openLibrary();
+        case LinkDestination.trip:
+          await TripLinks.open(link.id);
+        case LinkDestination.contest:
+          _navigateToContest(link.id!);
+        case LinkDestination.giftcardDeal:
+          _navigateToGiftcardDeal(link.id!);
+      }
+    } catch (_) {
+      Fluttertoast.showToast(msg: '공유 링크를 열지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
   }
 
@@ -165,6 +107,14 @@ class BranchService {
   }) {
     final value = linkValue.trim();
     if (value.isEmpty) return false;
+    if (MilecatchLink.parse(value) != null) {
+      unawaited(_channel.receive(value));
+      return true;
+    }
+    // The aliases below are only for existing in-app labels and banners.
+    if (value.startsWith('https://') || value.startsWith('http://')) {
+      return false;
+    }
 
     if (value.startsWith('branch:')) {
       final branchId = value.substring('branch:'.length).trim();
@@ -208,34 +158,6 @@ class BranchService {
     }
 
     return false;
-  }
-
-  String? _firstStringValue(
-    Map<dynamic, dynamic> data,
-    List<String> keys,
-  ) {
-    for (final key in keys) {
-      final value = data[key];
-      if (value == null) continue;
-      final text = value.toString().trim();
-      if (text.isNotEmpty) return text;
-    }
-    return null;
-  }
-
-  void _logBranchDeepLinkOpen(
-    Map<dynamic, dynamic> data, {
-    String? destination,
-  }) {
-    AnalyticsService.instance.logAction('deep_link_open', params: {
-      'source': 'branch',
-      'destination': destination,
-      'post_id': data['postId']?.toString(),
-      'board_id': data['boardId']?.toString(),
-      'card_id': data['cardId']?.toString(),
-      'deal_id': (data['giftcardDealId'] ?? data['dealId'] ?? data['contestId'])
-          ?.toString(),
-    });
   }
 
   void _logInternalDeepLinkOpen(String destination, {String? entityId}) {
@@ -425,6 +347,7 @@ class BranchService {
             boardId: boardId,
             boardName: boardName,
             scrollToCommentId: scrollToCommentId,
+            fromShare: true,
           ),
         ),
       );
@@ -590,225 +513,6 @@ class BranchService {
           ),
         ),
       );
-    }
-  }
-
-  /// 게시글 공유 링크 생성
-  Future<String?> createPostShareLink({
-    required String postId,
-    required String dateString,
-    required String boardId,
-    required String boardName,
-    String? scrollToCommentId,
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'post_$postId',
-        title: title ?? '마일캐치 게시글',
-        contentDescription: description ?? '마일리지 커뮤니티의 게시글을 확인해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('postId', postId)
-          ..addCustomMetadata('dateString', dateString)
-          ..addCustomMetadata('boardId', boardId)
-          ..addCustomMetadata('boardName', boardName),
-      );
-
-      if (scrollToCommentId != null) {
-        buo.contentMetadata
-            ?.addCustomMetadata('scrollToCommentId', scrollToCommentId);
-      }
-
-      final lp = BranchLinkProperties(
-        channel: 'community',
-        feature: 'sharing',
-        campaign: 'post_share',
-      );
-
-      final response = await FlutterBranchSdk.getShortUrl(
-        buo: buo,
-        linkProperties: lp,
-      );
-
-      if (response.success) {
-        debugPrint('Branch 링크 생성 성공: ${response.result}');
-        return response.result;
-      } else {
-        debugPrint('Branch 링크 생성 실패: ${response.errorMessage}');
-        return null;
-      }
-    } catch (e) {
-      debugPrint('Branch 링크 생성 오류: $e');
-      return null;
-    }
-  }
-
-  /// 카드 상세 공유 링크 생성
-
-  /// 카드 목록 딥링크 생성
-
-  /// 상품권 특가 공유 링크 생성
-  Future<String?> createGiftcardDealShareLink({
-    required String dealId,
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'giftcard_deal_$dealId',
-        title: title ?? '마일캐치 상품권 특가',
-        contentDescription: description ?? '상품권 특가와 할인율을 확인해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('giftcardDealId', dealId)
-          ..addCustomMetadata('dealId', dealId)
-          ..addCustomMetadata('destination', 'giftcard-deal')
-          ..addCustomMetadata('screen', 'giftcard_deal')
-          ..addCustomMetadata('path', '/giftcard/deal')
-          ..addCustomMetadata('linkValue', 'giftcard-deal:$dealId'),
-      );
-
-      final lp = BranchLinkProperties(
-        channel: 'giftcard',
-        feature: 'sharing',
-        campaign: 'giftcard_deal_share',
-      );
-
-      final response = await FlutterBranchSdk.getShortUrl(
-        buo: buo,
-        linkProperties: lp,
-      );
-
-      if (response.success) {
-        debugPrint('Branch 상품권 특가 링크 생성 성공: ${response.result}');
-        return response.result;
-      }
-      debugPrint('Branch 상품권 특가 링크 생성 실패: ${response.errorMessage}');
-      return null;
-    } catch (e) {
-      debugPrint('Branch 상품권 특가 링크 생성 오류: $e');
-      return null;
-    }
-  }
-
-  /// 공유 시트 표시
-  Future<void> showShareSheet({
-    required String postId,
-    required String dateString,
-    required String boardId,
-    required String boardName,
-    String? scrollToCommentId,
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'post_$postId',
-        title: title ?? '마일캐치 게시글',
-        contentDescription: description ?? '마일리지 커뮤니티의 게시글을 확인해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('postId', postId)
-          ..addCustomMetadata('dateString', dateString)
-          ..addCustomMetadata('boardId', boardId)
-          ..addCustomMetadata('boardName', boardName),
-      );
-
-      if (scrollToCommentId != null) {
-        buo.contentMetadata
-            ?.addCustomMetadata('scrollToCommentId', scrollToCommentId);
-      }
-
-      final lp = BranchLinkProperties(
-        channel: 'community',
-        feature: 'sharing',
-        campaign: 'post_share',
-      );
-
-      final response = await FlutterBranchSdk.showShareSheet(
-        buo: buo,
-        linkProperties: lp,
-        messageText: '마일캐치에서 흥미로운 게시글을 발견했어요!',
-        androidMessageTitle: '게시글 공유',
-        androidSharingTitle: '공유하기',
-      );
-
-      debugPrint('공유 시트 결과: $response');
-    } catch (e) {
-      debugPrint('공유 시트 오류: $e');
-    }
-  }
-
-  /// 콘테스트 공유 링크 생성
-  Future<String?> createContestShareLink({
-    required String contestId,
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'contest_$contestId',
-        title: title ?? '마일캐치 콘테스트',
-        contentDescription: description ?? '마일리지 커뮤니티의 콘테스트에 참여해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('contestId', contestId),
-      );
-
-      final lp = BranchLinkProperties(
-        channel: 'contest',
-        feature: 'sharing',
-        campaign: 'contest_share',
-      );
-
-      final response = await FlutterBranchSdk.getShortUrl(
-        buo: buo,
-        linkProperties: lp,
-      );
-
-      if (response.success) {
-        debugPrint('Branch 콘테스트 링크 생성 성공: ${response.result}');
-        return response.result;
-      } else {
-        debugPrint('Branch 콘테스트 링크 생성 실패: ${response.errorMessage}');
-        return null;
-      }
-    } catch (e) {
-      debugPrint('Branch 콘테스트 링크 생성 오류: $e');
-      return null;
-    }
-  }
-
-  /// 콘테스트 공유 시트 표시
-  Future<void> showContestShareSheet({
-    required String contestId,
-    String? title,
-    String? description,
-  }) async {
-    try {
-      final buo = BranchUniversalObject(
-        canonicalIdentifier: 'contest_$contestId',
-        title: title ?? '마일캐치 콘테스트',
-        contentDescription: description ?? '마일리지 커뮤니티의 콘테스트에 참여해보세요!',
-        contentMetadata: BranchContentMetaData()
-          ..addCustomMetadata('contestId', contestId),
-      );
-
-      final lp = BranchLinkProperties(
-        channel: 'contest',
-        feature: 'sharing',
-        campaign: 'contest_share',
-      );
-
-      final response = await FlutterBranchSdk.showShareSheet(
-        buo: buo,
-        linkProperties: lp,
-        messageText: '마일캐치에서 흥미로운 콘테스트를 발견했어요!',
-        androidMessageTitle: '콘테스트 공유',
-        androidSharingTitle: '공유하기',
-      );
-
-      debugPrint('콘테스트 공유 시트 결과: $response');
-    } catch (e) {
-      debugPrint('콘테스트 공유 시트 오류: $e');
     }
   }
 }

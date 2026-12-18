@@ -178,6 +178,25 @@ class CommunityAccessLevel {
     return '이 글은 ${restriction.label}부터 볼 수 있습니다.';
   }
 
+  // A share URL is untrusted. Verify the stored board and its membership
+  // threshold before rendering the post or loading its comments.
+  static String? denialMessageForSharedPost(
+    Map<String, dynamic> post,
+    Map<String, dynamic>? userProfile, {
+    required String boardId,
+  }) {
+    if (post['boardId'] != boardId ||
+        post['isDeleted'] == true ||
+        post['isHidden'] == true ||
+        post['hiddenByReport'] == true) {
+      return '게시글을 찾을 수 없습니다.';
+    }
+    if ((boardId == 'seats' || boardId == 'deal') && userRank(userProfile) < 2) {
+      return '이 게시판은 이코노미 레벨 2부터 볼 수 있습니다.';
+    }
+    return denialMessageForPost(post, userProfile);
+  }
+
   static bool _hasAdminRole(dynamic roles) {
     if (roles is List) {
       return roles.any((role) {

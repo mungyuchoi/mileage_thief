@@ -13,7 +13,9 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 // import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:share_plus/share_plus.dart';
+import '../services/app_link_service.dart';
+import '../services/milecatch_link.dart';
+import '../services/share_service.dart';
 import '../services/auth_service.dart';
 import '../services/analytics_service.dart';
 import '../services/notification_service.dart';
@@ -579,6 +581,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       NotificationService().markNavigationReady();
+      // Splash clears the navigation stack. Drain native links only after it exits.
+      unawaited(AppLinkService.instance.initialize());
       // 콜드 스타트(프로세스 종료 복귀) 시 마지막 탭 복원.
       unawaited(_restoreLastTab());
     });
@@ -893,20 +897,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   void _shareApp() {
-    String appLink = '';
-    if (Platform.isAndroid) {
-      appLink =
-          'https://play.google.com/store/apps/details?id=com.mungyu.mileage_thief';
-    } else {
-      appLink = 'https://apps.apple.com/app/myapp/6446247689';
-    }
-    String description = "마일리지 항공 앱을 공유해보세요! $appLink";
+    final description = '마일캐치에서 마일리지 여행 정보를 확인해 보세요!\n${MilecatchLink.app.uri}';
     unawaited(AnalyticsService.instance.logAction('share_started', params: {
       'screen': 'home',
       'entity_type': 'app',
       'source': Platform.isAndroid ? 'android' : 'ios',
     }));
-    SharePlus.instance.share(ShareParams(text: description));
+    shareMilecatchText(description);
   }
 
   void _openSettingsScreen() {

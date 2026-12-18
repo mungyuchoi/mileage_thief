@@ -4,12 +4,12 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/giftcard_deal_model.dart';
 import '../services/analytics_service.dart';
-import '../services/branch_service.dart';
+import '../services/milecatch_link.dart';
+import '../services/share_service.dart';
 import '../services/giftcard_deal_service.dart';
 import '../const/colors.dart';
 
@@ -638,22 +638,18 @@ class _GiftcardDealsScreenState extends State<GiftcardDealsScreen> {
       'entity_type': 'giftcard_deal',
       'deal_id': deal.id,
     });
-    final link = await BranchService().createGiftcardDealShareLink(
-      dealId: deal.id,
-      title: deal.displayTitle,
-      description:
-          '${deal.merchantName} ${_formatWon(deal.priceKRW)} · ${deal.discountRate.toStringAsFixed(2)}%',
-    );
-    final shareLink = link ?? deal.buyUrl;
-    await SharePlus.instance.share(
-      ShareParams(
-        text: '[마일캐치 상품권 특가]\n'
-            '${deal.displayTitle}\n'
-            '${deal.merchantName} · ${_formatWon(deal.priceKRW)} · '
-            '${deal.discountRate.toStringAsFixed(2)}% 할인\n'
-            '$shareLink',
-      ),
-    );
+    try {
+      final link = MilecatchLink.giftcardDeal(deal.id);
+      await shareMilecatchText(
+        '[마일캐치 상품권 특가]\n'
+        '${deal.displayTitle}\n'
+        '${deal.merchantName} · ${_formatWon(deal.priceKRW)} · '
+        '${deal.discountRate.toStringAsFixed(2)}% 할인\n'
+        '${link.uri}',
+      );
+    } catch (_) {
+      Fluttertoast.showToast(msg: '상품권 특가를 공유하지 못했습니다.');
+    }
   }
 
   Future<void> _showAlertSheet(

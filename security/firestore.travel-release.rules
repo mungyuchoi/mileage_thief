@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Preserve the inspected legacy policy ONLY outside travel-owned paths.
+    // The legacy catch-all must not remain alongside these rules: grants are ORed.
+    match /{collection}/{document} {
+      allow read, write: if !(collection in ['publicTrips', 'tripOwners', 'travelHandles', 'travelProfiles']);
+      match /{subcollection}/{subdocument}/{rest=**} {
+        allow read, write: if !(collection in ['publicTrips', 'tripOwners', 'travelHandles', 'travelProfiles'])
+          && !(collection == 'users' && subcollection in ['trips', 'savedTrips', 'hiddenTripAuthors'])
+          && !(collection == 'reports' && document == 'trips')
+          && !(collection == 'users' && subcollection == 'reports' && subdocument.matches('trip_.*'));
+      }
+    }
+
+    // Group queries cannot prove anything about the parent path. Reserve
+    // "posts" and "comments" for legacy community data, never travel data.
+    // These matches grant list only and do not grant any writes or gets.
+    match /{parent=**}/posts/{postId} {
+      allow list: if true;
+    }
+    match /{parent=**}/comments/{commentId} {
+      allow list: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    match /users/{uid}/trips/{tripId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false; // Validated callable functions own all mutations.
+    }
+    match /publicTrips/{tripId} {
+      allow read: if resource.data.isHidden == false;
+      allow write: if false;
+    }
+    match /tripOwners/{tripId} {
+      allow read, write: if false;
+    }
+    match /travelHandles/{handle} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+    match /travelProfiles/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /users/{uid}/savedTrips/{tripId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tripId', 'savedAt'])
+        && request.resource.data.tripId == tripId;
+    }
+    match /users/{uid}/hiddenTripAuthors/{authorId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /reports/trips/trips/{reportId} {
+      allow read, update: if request.auth != null
+        && (request.auth.token.get('admin', false) == true
+          || request.auth.token.get('roles', []).hasAny(['admin', 'owner']));
+      allow create, delete: if false;
+    }
+
+    match /users/{uid}/reports/{reportId} {
+      // A mixed report list cannot constrain individual IDs to the trip prefix.
+      allow list: if request.auth != null && request.auth.uid == uid;
+      allow read: if reportId.matches('trip_.*') && request.auth != null
+        && (request.auth.uid == uid || request.auth.token.get('admin', false) == true
+          || request.auth.token.get('roles', []).hasAny(['admin', 'owner']));
+      allow update: if reportId.matches('trip_.*') && request.auth != null
+        && (request.auth.token.get('admin', false) == true
+          || request.auth.token.get('roles', []).hasAny(['admin', 'owner']))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['status', 'action', 'updatedAt', 'reviewedAt', 'reviewedBy', 'resolvedAt', 'resolvedBy', 'rejectedAt', 'rejectedBy', 'hiddenAt', 'hiddenBy']);
+    }
+  }
+}

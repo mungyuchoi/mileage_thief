@@ -1,3 +1,5 @@
+import '../travel/trip_screens.dart';
+import '../travel/trip_service.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -1883,6 +1885,19 @@ class _MyPageScreenState extends State<MyPageScreen>
                     children: [
                       // 프로필 영역
                       _buildProfileHeader(),
+                      if (TripFeatures.records)
+                        Card(
+                          margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                          child: ListTile(
+                            leading: const Icon(Icons.travel_explore,
+                                color: Color(0xFF74512D)),
+                            title: const Text('내 여행기록'),
+                            subtitle: const Text('당신의 여행을 남겨주세요'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const TravelRecordsScreen())),
+                          ),
+                        ),
                       const SizedBox(height: 8),
                       // 대표 포인트 영역
                       _buildPointSummarySection(),

@@ -1,176 +1,31 @@
-# Branch iOS Universal Links 설정 가이드
+# 마일캐치 공유 링크
 
-확인일: 2026-05-14
+2026-12-16부터 신규 앱 공유는 `https://milecatch.com`을 사용한다. 신규 빌드에 Branch SDK, Branch 키, `app.link` 도메인 연결은 포함되지 않는다. 기존 Branch 단축 주소의 목적지는 이 변경으로 복원되지 않는다.
 
-이 문서는 마일캐치 Flutter 프로젝트에서 Branch.io 링크가 Android에서는 정상 동작하지만 iPhone에서는 앱이 열리지 않고 웹/fallback으로 이동하는 문제를 기준으로 작성했다.
-
-## 결론
-
-초기 문제의 가장 유력한 원인은 Branch Dashboard의 iOS Universal Links 설정에서 `Apple App Prefix`가 비어 있어 iOS용 AASA 파일이 정상 생성되지 않았던 것이다.
-
-초기 확인 결과:
-
-- `https://milecatch.app.link/.well-known/apple-app-site-association` -> HTTP 404
-- `https://milecatch-alternate.app.link/.well-known/apple-app-site-association` -> HTTP 404
-- `https://milecatch.app.link/.well-known/assetlinks.json` -> HTTP 200
-
-즉 Android App Links 설정은 Branch 쪽에 정상 반영되어 있지만, iOS Universal Links 설정은 Branch 쪽에서 완성되지 않은 상태로 볼 수 있다. 진단 당시 스크린샷상 iOS 설정의 `Apple App Prefix`가 비어 있는 점이 핵심 의심 지점이었다.
-
-`Apple App Prefix`에 `V9MN8893Z6`를 추가하고 프로젝트 entitlements를 정리한 뒤 재확인한 결과:
-
-- `https://milecatch-alternate.app.link/apple-app-site-association`가 HTTP 200을 반환할 때 AASA 응답에 `V9MN8893Z6.com.mungyu.mileageThief` 포함
-- 다만 Branch/CloudFront 응답이 아직 안정적으로 전파되지 않아, 확인 시점에 따라 `milecatch.app.link` 또는 `milecatch-alternate.app.link`가 HTTP 404를 반환할 수 있음
-
-따라서 프로젝트 내부 iOS 설정은 맞춰졌고, 남은 핵심은 Branch AASA 응답이 두 도메인에서 안정적으로 200이 되는지 재확인한 뒤 iOS 빌드를 설치해 기기 캐시를 갱신하는 것이다.
-
-## 현재 프로젝트 값
-
-프로젝트에서 확인한 값은 다음과 같다.
-
-| 항목 | 값 |
+| 공유 대상 | 웹과 앱의 공통 경로 |
 | --- | --- |
-| iOS Bundle Identifier | `com.mungyu.mileageThief` |
-| Apple Team ID / Development Team | `V9MN8893Z6` |
-| Branch URI Scheme | `milecatch` |
-| Branch link domain | `milecatch.app.link` |
-| Branch alternate link domain | `milecatch-alternate.app.link` |
-| iOS App Store ID | `6446247689` |
-| Android Package Name | `com.mungyu.mileage_thief` |
+| 모두의 여행 지도 | `/trips` (카카오톡 웹 진입) |
+| 앱 안내 | `/s/app` |
+| 게시글 및 댓글 | `/posts/{boardId}/{postId}?date=YYYYMMDD&comment={commentId}` |
+| 공개 여행 | `/trips/{id}` |
+| 콘테스트 | `/s/contests/{id}` |
+| 상품권 특가 | `/s/giftcard-deals/{id}` |
 
-관련 파일:
+게시글은 로그인 후 열람 권한을 확인한다. 댓글 정보는 선택 사항이다. 공개 여행은 앱에서 여행 기능을 사용할 수 없는 경우 웹으로 연다. 웹 전용 `/travel`과 로그인 콜백은 공유 링크에서 제외한다. 비공개 여행, 사용자 UID, 개인 응시 기록, 로그인 토큰을 링크에 넣지 않는다.
 
-- `ios/Runner.xcodeproj/project.pbxproj`
-  - `DEVELOPMENT_TEAM = V9MN8893Z6`
-  - `PRODUCT_BUNDLE_IDENTIFIER = com.mungyu.mileageThief`
-- `ios/Runner/Info.plist`
-  - `branch_key`
-  - `branch_universal_link_domains`
-  - `CFBundleURLSchemes`
-- `ios/Runner/Runner.entitlements`
-  - Associated Domains
-- `android/app/src/main/AndroidManifest.xml`
-  - Android App Links, URI scheme, Branch key
+## 앱 및 웹 설정
 
-## Branch Dashboard 설정
+- Flutter의 `MilecatchLink`가 주소를 생성하고 허용된 경로와 인자를 검사한다. 앱 시작 시 첫 홈 화면에서 `milecatch/app_links` 채널로 보류한 링크를 가져오고, 실행 중에는 `openLink`로 전달한다.
+- iOS `Runner.entitlements`에는 `applinks:milecatch.com`을 사용한다. 웹의 [AASA](https://milecatch.com/.well-known/apple-app-site-association)에 기존 팀과 새 팀을 모두 넣었다. 도메인 권한이 없는 기존 설치본은 업데이트가 필요하다.
+- Android는 [assetlinks.json](https://milecatch.com/.well-known/assetlinks.json)에 Firebase와 기존 공유 도메인에서 확인된 배포용 SHA-256 지문을 사용한다. 로컬 APK의 업로드 서명과 디버그 서명에는 권한을 부여하지 않는다.
+- 앱이 열리지 않으면 웹에서 게시글과 공개 여행을 보거나, 공유 안내 화면에서 앱 열기와 설치를 선택할 수 있다. 설치 후 원래 링크를 다시 누른다. 웹의 앱 열기 버튼은 `milecatch://open/…`을 사용하며 Android는 마일캐치 패키지를 지정한다.
+- 웹 저장소 `milecatch`의 `public/.well-known`과 `src/pages/SharedLink`에서 경로를 관리한다. 운영 워크플로는 S3에 두 파일을 JSON으로 배포하고 CloudFront 캐시를 갱신한다.
 
-Branch Dashboard의 iOS Redirects에서 다음처럼 맞춘다.
+## 검증
 
-1. `I have an iOS App` 체크
-2. `iOS URI Scheme`
-   - Dashboard에는 `milecatch://` 형태로 입력
-   - iOS `Info.plist`의 실제 scheme 값은 `milecatch`
-3. fallback 설정
-   - `Apple Store Search` 사용
-   - 앱: `마일캐치`
-   - App Store ID: `6446247689`
-4. `Enable Universal Links` 체크
-5. `Bundle Identifiers`
-   - `com.mungyu.mileageThief`
-6. `Apple App Prefix`
-   - 우선 `V9MN8893Z6` 입력
-   - 단, Apple Developer Portal의 App ID Prefix가 Team ID와 다르면 Developer Portal에 표시된 App ID Prefix 값을 사용
-7. 저장 후 몇 분 정도 반영 시간을 둔다.
+- 앱에서 `flutter test test/milecatch_link_test.dart`, 웹에서 `node --test scripts/testSharedLinks.mjs`를 실행한다.
+- 실제 배포 서명 빌드로 외부 메시지의 공유 링크를 앱 종료·실행 상태에서 각각 열어 본다. 로그인 전후 이동, 제한된 글, 잘못된 링크, 공개 취소한 여행, 앱 미설치 상태도 확인한다.
+- 2026-12-16 웹 배포 후 두 연결 파일이 리디렉션 없이 HTTP 200과 JSON으로 응답했고, Apple CDN의 새 앱 식별자와 Google Digital Asset Links의 연결 상태를 확인했다.
 
-Branch 공식 문서에서도 Universal Links 활성화 시 Bundle Identifier와 Apple App Prefix를 입력해야 한다고 안내한다.
-
-참고:
-
-- [Branch Apple Universal Links](https://help.branch.io/developer-hub/docs/ios-universal-links)
-- [Branch Flutter SDK Basic Integration](https://help.branch.io/developer-hub/docs/flutter-sdk-basic-integration)
-
-## Xcode / iOS 프로젝트 설정
-
-`ios/Runner/Runner.entitlements`의 Associated Domains에는 Branch 기본 도메인과 alternate 도메인을 모두 넣는다.
-
-아래처럼 두 Branch 도메인을 모두 넣어야 한다.
-
-```xml
-<key>com.apple.developer.associated-domains</key>
-<array>
-    <string>applinks:milecatch.app.link</string>
-    <string>applinks:milecatch-alternate.app.link</string>
-</array>
-```
-
-`ios/Runner/Info.plist`의 `branch_universal_link_domains`는 이미 두 도메인이 들어가 있으므로 유지한다.
-
-```xml
-<key>branch_universal_link_domains</key>
-<array>
-    <string>milecatch.app.link</string>
-    <string>milecatch-alternate.app.link</string>
-</array>
-```
-
-`Info.plist` 안에도 `com.apple.developer.associated-domains`가 들어가 있지만, iOS Universal Links에서 실제로 중요한 것은 `.entitlements` 파일이다. 혼동 방지를 위해 `Info.plist`의 Associated Domains 항목은 제거해도 된다.
-
-## AASA 반영 확인
-
-Branch Dashboard를 저장한 뒤 아래 명령으로 AASA 파일이 정상 제공되는지 확인한다.
-
-```sh
-curl -I https://milecatch.app.link/apple-app-site-association
-curl -I https://milecatch-alternate.app.link/apple-app-site-association
-```
-
-정상이라면 둘 다 HTTP 200이 나와야 한다.
-
-본문까지 확인하려면:
-
-```sh
-curl -sS https://milecatch.app.link/apple-app-site-association
-curl -sS https://milecatch-alternate.app.link/apple-app-site-association
-```
-
-응답 JSON 안에 다음 형태의 appID가 포함되어 있어야 한다.
-
-```text
-V9MN8893Z6.com.mungyu.mileageThief
-```
-
-만약 루트 경로와 `.well-known` 경로가 모두 404라면 Branch Dashboard의 iOS Universal Links 설정이 저장되지 않았거나, Apple App Prefix / Bundle Identifier 값이 맞지 않는 상태로 보면 된다.
-
-## iPhone 테스트 방법
-
-iOS는 AASA 파일을 강하게 캐시한다. 설정을 바꾼 뒤에는 기존 설치 상태로 바로 테스트하면 실패한 캐시가 남아 있을 수 있다.
-
-권장 순서:
-
-1. Branch Dashboard 저장
-2. AASA URL이 HTTP 200인지 확인
-3. `Runner.entitlements`에 두 도메인이 모두 들어간 빌드 설치
-4. iPhone에서 기존 앱 삭제
-5. 앱 재설치
-6. 메모, 문자, 카카오톡 등에서 Branch 링크 클릭
-
-주의할 점:
-
-- Safari 주소창에 Branch 링크를 직접 붙여넣는 방식은 Universal Links 테스트로 적합하지 않다.
-- Branch 링크를 다른 짧은 링크나 광고 추적 링크로 감싸면 iOS에서 앱이 열리지 않을 수 있다.
-- 사용자가 과거에 Universal Link 배너에서 웹으로 열기를 선택한 경우, 해당 기기에서 앱 열기가 비활성화되어 있을 수 있다.
-
-## 정상 동작 기준
-
-앱 설치 상태:
-
-- Branch 링크 클릭
-- Safari/fallback이 아니라 마일캐치 앱이 바로 열림
-- Flutter 로그에 Branch 딥링크 데이터가 찍힘
-- `+clicked_branch_link` 값이 `true`
-
-앱 미설치 상태:
-
-- Branch 링크 클릭
-- App Store의 마일캐치 페이지로 이동
-- App Store ID는 `6446247689`
-
-## 빠른 체크리스트
-
-- [ ] Branch Dashboard iOS `Apple App Prefix`에 `V9MN8893Z6` 또는 실제 App ID Prefix 입력
-- [ ] Branch Dashboard iOS Bundle Identifier가 `com.mungyu.mileageThief`인지 확인
-- [ ] Branch Dashboard iOS App Store ID가 `6446247689`인지 확인
-- [ ] `Runner.entitlements`에 `applinks:milecatch.app.link` 추가
-- [ ] `Runner.entitlements`에 `applinks:milecatch-alternate.app.link` 추가
-- [ ] AASA 루트 URL 두 개가 HTTP 200인지 확인
-- [ ] iPhone 앱 삭제 후 재설치
-- [ ] Safari 주소창 직접 입력이 아니라 메시지/메모/카톡에서 링크 클릭 테스트
+<details>
+<summary>과거 Branch 설정 이력. 신규 설치와 배포에는 사용하지 않는다.</summary>

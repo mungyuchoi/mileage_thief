@@ -73,22 +73,6 @@
     <key>FlutterDeepLinkingEnabled</key>
     <false/>
     
-    <!-- Branch.io 설정 -->
-    <key>branch_key</key>
-    <string>key_live_gFtkAHtvCb21GOaphUeWfnjlCsgquMU8</string>
-    
-	<key>branch_universal_link_domains</key>
-    <array>
-        <string>milecatch.app.link</string>
-        <string>milecatch-alternate.app.link</string>
-    </array>
-
-    	<!-- Associated Domains (Universal Links) -->
-	<key>com.apple.developer.associated-domains</key>
-	<array>
-		<string>applinks:milecatch.app.link</string>
-	</array>
-	
 	<!-- Custom URL Schemes -->
 	<key>CFBundleURLTypes</key>
 	<array>

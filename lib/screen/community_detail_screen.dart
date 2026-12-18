@@ -4,13 +4,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:lottie/lottie.dart';
 import 'dart:io';
 import '../services/user_service.dart';
-import '../services/branch_service.dart';
+import '../services/app_link_service.dart';
+import '../services/milecatch_link.dart';
+import '../services/share_service.dart';
 import '../services/category_service.dart';
 import '../services/analytics_service.dart';
 import 'package:flutter_html/flutter_html.dart';
@@ -64,6 +65,7 @@ class CommunityDetailScreen extends StatefulWidget {
   final String boardName;
   final String dateString;
   final String? scrollToCommentId; // 딥링크용 댓글 스크롤 ID
+  final bool fromShare;
 
   const CommunityDetailScreen({
     Key? key,
@@ -72,6 +74,7 @@ class CommunityDetailScreen extends StatefulWidget {
     required this.boardName,
     required this.dateString,
     this.scrollToCommentId, // 딥링크용 댓글 스크롤 ID
+    this.fromShare = false,
   }) : super(key: key);
 
   @override
@@ -162,7 +165,7 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
       },
     ));
     _loadPostDetail();
-    _loadComments();
+    if (!widget.fromShare) _loadComments();
     _checkUserStatus();
     _loadMyReportedComments();
     _loadMyUserProfile(); // 내 userProfile 불러오기
@@ -293,8 +296,10 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
       if (docSnapshot.exists) {
         final postData = docSnapshot.data() as Map<String, dynamic>;
         final userProfile = await _getMyUserProfileForAccess();
-        final accessMessage =
-            CommunityAccessLevel.denialMessageForPost(postData, userProfile);
+        final accessMessage = widget.fromShare
+            ? CommunityAccessLevel.denialMessageForSharedPost(
+                postData, userProfile, boardId: widget.boardId)
+            : CommunityAccessLevel.denialMessageForPost(postData, userProfile);
         if (accessMessage != null) {
           setState(() {
             _isLoading = false;
@@ -330,6 +335,7 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
           return;
         }
 
+        if (widget.fromShare) unawaited(_loadComments());
         // 조회수 증가
         await docSnapshot.reference.update({
           'viewsCount': FieldValue.increment(1),
@@ -957,34 +963,26 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
     }
   }
 
-  void _sharePost() async {
-    if (_post != null) {
-      final title = _post!['title'] ?? '제목 없음';
-      final content = _getPlainTextFromHtml(_post!['contentHtml'] ?? '');
-
-      try {
-        unawaited(AnalyticsService.instance.logAction('post_shared', params: {
-          'post_id': widget.postId,
-          'board_id': widget.boardId,
-        }));
-        // Branch.io 딥링크 생성
-        await BranchService().showShareSheet(
-          postId: widget.postId,
-          dateString: widget.dateString,
-          boardId: widget.boardId,
-          boardName: widget.boardName,
-          scrollToCommentId: null, // 게시글 공유이므로 댓글 ID는 null
-          title: title,
-          description: content.length > 100
-              ? '${content.substring(0, 100)}...'
-              : content,
-        );
-      } catch (e) {
-        print('Branch 공유 오류: $e');
-        // Branch 실패 시 기본 공유로 폴백
-        final shareText = '$title\n\n$content\n\n마일캐치 커뮤니티에서 공유';
-        Share.share(shareText);
-      }
+  Future<void> _sharePost() async {
+    final post = _post;
+    if (post == null) return;
+    try {
+      final boardId = post['boardId'] as String? ?? widget.boardId;
+      final link = MilecatchLink.post(
+        boardId: boardId,
+        postId: widget.postId,
+        date: widget.dateString,
+      );
+      unawaited(AnalyticsService.instance.logAction('post_shared', params: {
+        'post_id': widget.postId,
+        'board_id': boardId,
+      }));
+      final restricted = CommunityAccessLevel.restrictionFromPost(post) != null ||
+          boardId == 'seats' || boardId == 'deal';
+      final title = restricted ? '마일캐치 커뮤니티' : post['title'] ?? '마일캐치 게시글';
+      await shareMilecatchText('$title\n${link.uri}');
+    } catch (_) {
+      Fluttertoast.showToast(msg: '게시글을 공유하지 못했습니다.');
     }
   }
 
@@ -2280,7 +2278,7 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
 
   void _handlePostLabelTap(CommunityLabel label) {
     unawaited(_recordPostLabelClick(label));
-    final handled = BranchService().openInternalDeepLinkValue(
+    final handled = AppLinkService.instance.openInternalDeepLinkValue(
       label.linkValue,
       context: context,
     );

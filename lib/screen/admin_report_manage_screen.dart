@@ -1,3 +1,4 @@
+import '../travel/trip_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,13 @@ class AdminReportManageScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final firestore = FirebaseFirestore.instance;
     final kinds = <_ReportKind>[
+      _ReportKind(
+        key: 'trip',
+        tabLabel: '여행',
+        title: '여행 신고',
+        emptyText: '접수된 여행 신고가 없습니다.',
+        collection: firestore.collection('reports').doc('trips').collection('trips'),
+      ),
       _ReportKind(
         key: 'post',
         tabLabel: '게시글',
@@ -52,6 +60,7 @@ class AdminReportManageScreen extends StatelessWidget {
             unselectedLabelColor: Color(0xFF8A91A1),
             indicatorColor: Colors.black,
             tabs: [
+              Tab(text: '여행'),
               Tab(text: '게시글'),
               Tab(text: '댓글'),
               Tab(text: '채팅'),
@@ -166,14 +175,19 @@ class _AdminReportCardState extends State<_AdminReportCard> {
         final adminUid = FirebaseAuth.instance.currentUser?.uid ?? 'admin';
         final now = FieldValue.serverTimestamp();
 
-        await firestore.doc(entry.detailPath).set({
-          'isHidden': true,
-          'hiddenByReport': true,
-          'hiddenReportId': entry.id,
-          'hiddenAt': now,
-          'hiddenBy': adminUid,
-          'updatedAt': now,
-        }, SetOptions(merge: true));
+        if (entry.detailPath.startsWith('publicTrips/')) {
+          await TripService.functions.httpsCallable('moderateTrip').call(
+              {'tripId': entry.detailPath.split('/').last});
+        } else {
+          await firestore.doc(entry.detailPath).set({
+            'isHidden': true,
+            'hiddenByReport': true,
+            'hiddenReportId': entry.id,
+            'hiddenAt': now,
+            'hiddenBy': adminUid,
+            'updatedAt': now,
+          }, SetOptions(merge: true));
+        }
 
         await _updateReportDocuments({
           'status': 'resolved',
@@ -190,7 +204,9 @@ class _AdminReportCardState extends State<_AdminReportCard> {
     final batch = FirebaseFirestore.instance.batch();
     batch.set(entry.reference, update, SetOptions(merge: true));
 
-    if (entry.detailPath.isNotEmpty && entry.reporterUid.isNotEmpty) {
+    if (!entry.detailPath.startsWith('publicTrips/') &&
+        entry.detailPath.isNotEmpty &&
+        entry.reporterUid.isNotEmpty) {
       final detailReportRef = FirebaseFirestore.instance
           .doc(entry.detailPath)
           .collection('reports')
@@ -558,6 +574,8 @@ class _ReportEntry {
 
 String _targetSummary(Map<String, dynamic> data, String kind) {
   switch (kind) {
+    case 'trip':
+      return _firstNonEmpty([data['title'], data['targetId']]);
     case 'post':
       return _firstNonEmpty([data['postTitle'], data['title'], data['postId']]);
     case 'comment':

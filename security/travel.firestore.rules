@@ -1,0 +1,48 @@
+// Merge these match blocks into the current production /databases/{database}/documents rules.
+// This is an additive fragment, NOT a complete deployable ruleset.
+// Exclude travelHandles and travelProfiles from any broader legacy grants too.
+match /users/{uid}/trips/{tripId} {
+  allow read: if request.auth != null && request.auth.uid == uid;
+  allow write: if false; // Validated callable functions own all mutations.
+}
+match /publicTrips/{tripId} {
+  allow read: if resource.data.isHidden == false;
+  allow write: if false;
+}
+match /tripOwners/{tripId} {
+  allow read, write: if false;
+}
+match /travelHandles/{handle} {
+  allow get: if true;
+  allow list, write: if false;
+}
+match /travelProfiles/{uid} {
+  allow get: if request.auth != null && request.auth.uid == uid;
+  allow list, write: if false;
+}
+match /users/{uid}/savedTrips/{tripId} {
+  allow read, delete: if request.auth != null && request.auth.uid == uid;
+  allow create, update: if request.auth != null && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['tripId', 'savedAt'])
+    && request.resource.data.tripId == tripId;
+}
+match /users/{uid}/hiddenTripAuthors/{authorId} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+match /reports/trips/trips/{reportId} {
+  allow read, update: if request.auth != null
+    && (request.auth.token.get('admin', false) == true
+      || request.auth.token.get('roles', []).hasAny(['admin', 'owner']));
+  allow create, delete: if false;
+}
+
+match /users/{uid}/reports/{reportId} {
+  allow read: if reportId.matches('trip_.*') && request.auth != null
+    && (request.auth.uid == uid || request.auth.token.get('admin', false) == true
+      || request.auth.token.get('roles', []).hasAny(['admin', 'owner']));
+  allow update: if reportId.matches('trip_.*') && request.auth != null
+    && (request.auth.token.get('admin', false) == true
+      || request.auth.token.get('roles', []).hasAny(['admin', 'owner']))
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+      ['status', 'action', 'updatedAt', 'reviewedAt', 'reviewedBy', 'resolvedAt', 'resolvedBy', 'rejectedAt', 'rejectedBy', 'hiddenAt', 'hiddenBy']);
+}

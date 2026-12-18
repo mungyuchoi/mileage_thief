@@ -1,0 +1,9 @@
+{
+  "name": "milecatch-reel-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "commonjs",
+  "dependencies": {
+    "@napi-rs/canvas": "0.1.80"
+  }
+}

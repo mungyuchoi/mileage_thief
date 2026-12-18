@@ -3785,3 +3785,26 @@ exports.giftcardWeeklyBriefPush = onSchedule({
       });
   logger.info(`주간 브리핑 푸시: ${weekKey} → ${sent}명`);
 });
+
+// Session for the signed-in travel film WebView.
+exports.createWebViewCustomToken = onCall({
+  region: OAUTH_REGION,
+  timeoutSeconds: 30,
+  memory: "256MiB",
+}, async (request) => {
+  const uid = requireAuthUid(request);
+  try {
+    const token = await admin.auth().createCustomToken(uid, {
+      source: "world_map_webview",
+    });
+    return {token};
+  } catch (error) {
+    if (error instanceof HttpsError) {
+      throw error;
+    }
+    logger.error("createWebViewCustomToken unexpected error", error);
+    throw new HttpsError("internal", "토큰 발급 중 오류가 발생했습니다.");
+  }
+});
+
+Object.assign(exports, require("./travel"));

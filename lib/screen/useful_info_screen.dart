@@ -17,7 +17,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/branch_service.dart';
+import '../services/app_link_service.dart';
+import '../travel/trip_screens.dart';
 import '../services/analytics_service.dart';
 import 'community_detail_screen.dart';
 import 'deals/deals_screen.dart';
@@ -532,6 +533,16 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
                 ),
               ),
               _QuickAction(
+                icon: Icons.travel_explore,
+                title: '여행기록',
+                subtitle: '나의 여행 이야기',
+                onTap: () => _trackQuickAction(
+                  action: 'travel_records',
+                  targetScreen: 'travel_records',
+                  open: () => _push(const TravelRecordsScreen()),
+                ),
+              ),
+              _QuickAction(
                 icon: Icons.card_giftcard,
                 assetIcon: _giftcardQuickActionIconAsset,
                 title: '상품권',
@@ -851,7 +862,7 @@ class _UsefulInfoScreenState extends State<UsefulInfoScreen> {
     }
 
     if (linkType == 'deeplink') {
-      final handled = BranchService().openInternalDeepLinkValue(
+      final handled = AppLinkService.instance.openInternalDeepLinkValue(
         linkValue,
         context: context,
       );

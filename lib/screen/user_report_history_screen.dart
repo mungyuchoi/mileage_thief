@@ -422,6 +422,8 @@ String _normalizeKind(String kind) {
 
 String _kindLabel(String kind) {
   switch (kind) {
+    case 'trip':
+      return '여행';
     case 'post':
       return '게시글';
     case 'comment':
@@ -433,6 +435,8 @@ String _kindLabel(String kind) {
 
 String _targetSummary(Map<String, dynamic> data, String kind) {
   switch (kind) {
+    case 'trip':
+      return _firstNonEmpty([data['title'], data['targetId']]);
     case 'post':
       return _firstNonEmpty([data['postTitle'], data['title'], data['postId']]);
     case 'comment':
